@@ -82,6 +82,7 @@ class _Filter:
     event_message_type = _d
     platform_adapter_type = _d
     llm_tool = _d
+    on_llm_request = _d
     on_astrbot_loaded = _d
     permission_type = _d
 
@@ -424,6 +425,7 @@ def main():
     test_schema_loadable()
     test_schema_renders_in_ui()
     test_shop_editing()
+    test_ecosystem(inst)
 
     print("ALL_SELFTEST_PASS")
 
@@ -5832,6 +5834,219 @@ def test_page_service(inst):
     except ValueError:
         pass
     print("GROUP_ID_VALIDATION_OK")
+
+
+def test_ecosystem(inst):
+    """管理中心：插件发现 / 联动摘要 / 静默信号 / 注入 / 工具与问句闸门。"""
+    import asyncio
+    import json as _json
+    import tempfile
+    import time as _time
+    from astrbot_plugin_panshi.core.ecosystem import (
+        Ecosystem, is_ecosystem_query, record_enforcement, read_signals,
+    )
+
+    tmp = tempfile.mkdtemp(prefix="panshi_eco_")
+
+    class _Meta:
+        def __init__(self, name, **kw):
+            self.name = name
+            self.activated = kw.get("activated", True)
+            self.reserved = kw.get("reserved", False)
+            self.version = kw.get("version", "")
+            self.short_desc = kw.get("desc", "")
+            self.star_cls = kw.get("star_cls")
+            self.module = None
+
+    class _Ctx:
+        def __init__(self, stars):
+            self._stars = stars
+
+        def get_all_stars(self):
+            return list(self._stars)
+
+    class _Companion:
+        def get_ecosystem_status(self):
+            return {"summary": "总开关开 · 生效会话 2/2 · 记忆 42 条", "memories": 42}
+
+    stars = [
+        _Meta("astrbot_plugin_panshi", version="v1.17.0"),
+        _Meta("astrbot_plugin_proactive_care", star_cls=_Companion(), desc="微光"),
+        _Meta("astrbot_plugin_self_evolve", activated=False),
+        _Meta("astrbot_plugin_other", desc="别的插件"),
+        _Meta("astrbot_plugin_off", activated=False, desc="停用的"),
+    ]
+    eco = Ecosystem(_Ctx(stars), inst.cfg, inst.db, tmp)
+
+    snap = eco.snapshot(force=True)
+    assert [c["name"] for c in snap["companions"]] == [
+        "astrbot_plugin_proactive_care", "astrbot_plugin_self_evolve"]
+    wg = snap["companions"][0]
+    assert wg["installed"] and wg["state"] == "running"
+    assert "记忆 42 条" in wg["summary"], wg
+    assert snap["companions"][1]["state"] == "disabled"
+    assert [o["name"] for o in snap["others"]] == [
+        "astrbot_plugin_other", "astrbot_plugin_off"], snap["others"]
+    assert snap["counts"]["total"] == 5 and snap["counts"]["active"] == 3, snap["counts"]
+    print("ECO_DISCOVER_OK (识别微光/自进化与其它插件的启用状态)")
+
+    # 未安装 / 拿不到实例时：如实显示，不报错
+    eco_none = Ecosystem(_Ctx([_Meta("astrbot_plugin_panshi")]), inst.cfg, inst.db, tmp)
+    snap_none = eco_none.snapshot(force=True)
+    assert all(c["state"] == "missing" for c in snap_none["companions"]), snap_none["companions"]
+    assert snap_none["counts"]["total"] == 1
+    # 读取失败的文件快照兜底
+    from astrbot_plugin_panshi.core import ecosystem as eco_mod
+    old_root = eco_mod.plugin_data_root
+    try:
+        eco_mod.plugin_data_root = lambda: tmp
+        os.makedirs(os.path.join(tmp, "astrbot_plugin_self_evolve"), exist_ok=True)
+        with open(os.path.join(tmp, "astrbot_plugin_self_evolve", "ecosystem_status.json"),
+                  "w", encoding="utf-8") as fh:
+            _json.dump({"summary": "总开关开 · 学习中 · 经验 7 条"}, fh, ensure_ascii=False)
+        eco_file = Ecosystem(
+            _Ctx([_Meta("astrbot_plugin_panshi"), _Meta("astrbot_plugin_self_evolve")]),
+            inst.cfg, inst.db, tmp)
+        sfile = eco_file.snapshot(force=True)
+        se = [c for c in sfile["companions"] if c["name"] == "astrbot_plugin_self_evolve"][0]
+        assert "经验 7 条" in se["summary"], se
+    finally:
+        eco_mod.plugin_data_root = old_root
+    print("ECO_MISSING_OK (未安装/文件快照兜底都如实显示)")
+
+    # 摘要文本
+    text = eco.summary_text("123456")
+    assert "[磐石管理中心]" in text, text
+    assert "微光 · 主动关怀" in text and "运行中" in text and "总开关开" in text, text
+    assert "自进化" in text and "未启用" in text, text
+    assert "当前群 123456" in text, text
+    print("ECO_SUMMARY_OK (注入 AI 的摘要包含全部真实状态)")
+
+    # 静默信号：处置后写入 quiet_groups，过期自动清理
+    assert record_enforcement("123456", "禁言", cfg=inst.cfg, data_dir=tmp,
+                              quiet_minutes=10, now=1000.0)
+    sig = read_signals(tmp)
+    assert sig["quiet_groups"]["123456"]["until"] == 1000.0 + 600, sig["quiet_groups"]
+    assert "禁言" in sig["quiet_groups"]["123456"]["reason"]
+    assert record_enforcement("999", "踢出", cfg=inst.cfg, data_dir=tmp,
+                              quiet_minutes=1, now=5000.0)
+    sig2 = read_signals(tmp)
+    assert "123456" not in sig2["quiet_groups"] and "999" in sig2["quiet_groups"], sig2["quiet_groups"]
+
+    class _CfgOff(dict):
+        def get(self, group, key, default=None):
+            if group == "ecosystem" and key in ("enabled", "link_weiguang_quiet"):
+                return False
+            return default
+
+    tmp_off = tmp + "_off"
+    assert record_enforcement("123", "禁言", cfg=_CfgOff(), data_dir=tmp_off) is False
+    assert not os.path.exists(os.path.join(tmp_off, "ecosystem_signals.json"))
+    print("ECO_SIGNAL_OK (处置成功写入静默窗口；过期清理；关闭联动不写)")
+
+    # 宵禁时段同步进信号文件，并按群视角给出静默原因
+    class _Cfg(dict):
+        def __init__(self):
+            super().__init__({
+                "automate": {"curfew_enable": True, "curfew_start": "23:00",
+                             "curfew_end": "07:00"},
+            })
+
+        def get(self, group, key, default=None):
+            if group == "ecosystem":
+                return {"enabled": True, "link_weiguang_quiet": True,
+                        "enforce_quiet_minutes": 10}.get(key, default)
+            grp = dict.get(self, group, {})
+            return grp.get(key, default) if isinstance(grp, dict) else default
+
+        @property
+        def automate(self):
+            return dict.get(self, "automate", {}) or {}
+
+        def for_group(self, gid):
+            return self
+
+    eco_curfew = Ecosystem(_Ctx([]), _Cfg(), inst.db, tmp + "_curfew")
+    assert eco_curfew.sync_signals()
+    sig3 = read_signals(tmp + "_curfew")
+    assert sig3["curfew"] == {"enabled": True, "start": "23:00", "end": "07:00"}, sig3["curfew"]
+    assert sig3["curfew_groups"] == {} and sig3["quiet_groups"] == {}, sig3
+    print("ECO_CURFEW_SYNC_OK (宵禁时段写入联动信号)")
+
+    # 查询 / 指令文本
+    q = eco.query("微光")
+    assert "微光" in q and "记忆 42 条" in q, q
+    assert "没有找到" in eco.query("不存在的插件xyz")
+    st = eco.status_text(None)
+    assert "管理中心" in st and "微光" in st and "联动信号" in st, st
+    print("ECO_QUERY_OK (工具查询与 /生态 文本可用)")
+
+    # 问句闸门：宁可漏答，不可抢话
+    assert is_ecosystem_query("微光开了吗", addressed=True)
+    assert is_ecosystem_query("/生态")
+    assert is_ecosystem_query("插件状态")
+    assert not is_ecosystem_query("今晚微光真好看")
+    assert not is_ecosystem_query("大家晚上吃什么")
+    print("ECO_QUERY_GATE_OK (生态问句识别保守，不抢普通聊天)")
+
+    # 系统提示注入：追加一次，重复调用不叠加；关闭开关后不注入
+    class _Req:
+        def __init__(self):
+            self.system_prompt = "基础系统提示"
+
+    class _Ev:
+        def get_group_id(self):
+            return "123456"
+
+    saved_eco = inst.ecosystem
+    try:
+        inst.ecosystem = eco
+        req = _Req()
+        asyncio.run(inst.on_llm_request(_Ev(), req))
+        assert "基础系统提示" in req.system_prompt, req.system_prompt
+        assert "[磐石管理中心]" in req.system_prompt, req.system_prompt
+        first = req.system_prompt
+        asyncio.run(inst.on_llm_request(_Ev(), req))
+        assert req.system_prompt == first, "同一请求不应重复注入"
+
+        class _CfgNoInject(_Cfg):
+            def get(self, group, key, default=None):
+                if group == "ecosystem" and key == "llm_inject":
+                    return False
+                return super().get(group, key, default)
+
+        inst.ecosystem = Ecosystem(_Ctx([]), _CfgNoInject(), inst.db, tmp)
+        req2 = _Req()
+        asyncio.run(inst.on_llm_request(_Ev(), req2))
+        assert req2.system_prompt == "基础系统提示", req2.system_prompt
+
+        # 工具：关闭总开关时如实说明；打开时给出真实状态
+        class _EvTool(_Ev):
+            def plain_result(self, text):
+                return text
+
+        class _EvGen:
+            def __init__(self):
+                self.out = []
+
+            def plain_result(self, text):
+                self.out.append(text)
+                return text
+
+        inst.ecosystem = eco
+        gen = _EvGen()
+        asyncio.run(_collect_async(inst.llm_ecosystem_status(gen, plugin="微光", detail=False)))
+        assert gen.out and "微光" in gen.out[0] and "记忆 42 条" in gen.out[0], gen.out
+    finally:
+        inst.ecosystem = saved_eco
+    print("ECO_INJECT_OK (AI 系统提示自动带上生态摘要；工具可查真实状态)")
+
+
+async def _collect_async(agen):
+    out = []
+    async for item in agen:
+        out.append(item)
+    return out
 
 
 if __name__ == "__main__":

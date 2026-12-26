@@ -1234,46 +1234,6 @@ function parseList(text) {
     .filter(Boolean);
 }
 
-/* ==================================================================
- *  背景动效：漂浮粒子
- *  用最少的 DOM（20 个 div）+ CSS 动画驱动，避免占用主线程。
- *  尊重 prefers-reduced-motion：用户关了动效就不生成。
- * ================================================================== */
-const PARTICLE_COUNT = 20;
-
-function spawnParticles() {
-  const host = document.getElementById("bgParticles");
-  if (!host) return;
-
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) {
-    host.style.display = "none";
-    return;
-  }
-
-  const colors = [
-    "var(--accent-2)",
-    "var(--accent-3)",
-    "var(--accent)",
-  ];
-
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const p = document.createElement("span");
-    p.className = "bg-particle";
-    // 随机：大小、水平位置、漂浮时长、延迟、水平漂移、颜色
-    const size = (Math.random() * 3 + 1.6).toFixed(1);
-    p.style.left = (Math.random() * 100).toFixed(2) + "%";
-    p.style.setProperty("--sz", size + "px");
-    p.style.setProperty("--dur", (14 + Math.random() * 16).toFixed(1) + "s");
-    p.style.setProperty("--delay", (Math.random() * 18).toFixed(1) + "s");
-    p.style.setProperty("--drift", ((Math.random() - 0.5) * 90).toFixed(0) + "px");
-    p.style.setProperty("--pc", colors[i % colors.length]);
-    frag.appendChild(p);
-  }
-  host.appendChild(frag);
-}
-
 /* 保存成功时给按钮一个「跳一下」的反馈 */
 function bounceButton(btn) {
   if (!btn) return;
@@ -1304,7 +1264,7 @@ function bounceButton(btn) {
  * 内嵌成 data URI 之后浏览器根本不用请求，也就没有鉴权问题。
  */
 const BRAND_LOGO_SVG =
-  "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzdCNkNGRiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzNBMkVCQSIvPjwvbGluZWFyR3JhZGllbnQ+PHJhZGlhbEdyYWRpZW50IGlkPSJnbG93IiBjeD0iNTAlIiBjeT0iNDglIiByPSI1MCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNBQ0EwRkYiIHN0b3Atb3BhY2l0eT0iMC41Ii8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjQUNBMEZGIiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiIgcng9IjU4IiBmaWxsPSJ1cmwoI2JnKSIvPjxwb2x5Z29uIHBvaW50cz0iMCwwIDI1NiwwIDAsMjU2IiBmaWxsPSIjRkZGRkZGIiBvcGFjaXR5PSIwLjA1NSIvPjxwb2x5Z29uIHBvaW50cz0iMjU2LDEwMCAyNTYsMjU2IDEwMCwyNTYiIGZpbGw9IiMxMjA4NEMiIG9wYWNpdHk9IjAuMTMiLz48Y2lyY2xlIGN4PSIxMjgiIGN5PSIxMjQiIHI9IjEwMCIgZmlsbD0idXJsKCNnbG93KSIvPjxwb2x5Z29uIHBvaW50cz0iMTI4LDM4IDUyLDg0IDEyOCwxMDQiIGZpbGw9IiNFQkU3RkYiLz48cG9seWdvbiBwb2ludHM9IjEyOCwzOCAyMDQsODQgMTI4LDEwNCIgZmlsbD0iI0ZGRkZGRiIvPjxwb2x5Z29uIHBvaW50cz0iNTIsODQgMTI4LDEwNCAxMjgsMjA4IDkwLDE5MCA1MiwxNTYiIGZpbGw9IiNDRUM4RjMiLz48cG9seWdvbiBwb2ludHM9IjEyOCwxMDQgMjA0LDg0IDIwNCwxNTYgMTY2LDE5MCAxMjgsMjA4IiBmaWxsPSIjQThBMEUwIi8+PHBvbHlsaW5lIHBvaW50cz0iMTI4LDEwNCAxMjgsMjA4IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjI0IiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiLz48cG9seWdvbiBwb2ludHM9IjEyOCw4MiAxNjMsMTAzIDE2MywxNDEgMTI4LDE3MiA5MywxNDEgOTMsMTAzIiBmaWxsPSIjNTQ0NUNDIi8+PHBvbHlnb24gcG9pbnRzPSIxMjgsODIgMTYzLDEwMyAxMjgsMTIyIDkzLDEwMyIgZmlsbD0iIzc4NkFFNiIvPjxwb2x5bGluZSBwb2ludHM9IjEwNiwxMjYgMTIyLDE0MSAxNTEsMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxnIGZpbGw9IiNGRkZGRkYiPjxwb2x5Z29uIHBvaW50cz0iNDYsMzcgNDguOCw0OSA2MSw1MiA0OC44LDU1IDQ2LDY3IDQzLjIsNTUgMzEsNTIgNDMuMiw0OSIgb3BhY2l0eT0iMC45MiIvPjxwb2x5Z29uIHBvaW50cz0iMjExLDE3NSAyMTMuNiwxODQuNCAyMjMsMTg3IDIxMy42LDE4OS42IDIxMSwxOTkgMjA4LjQsMTg5LjYgMTk5LDE4NyAyMDguNCwxODQuNCIgb3BhY2l0eT0iMC44Ii8+PHBvbHlnb24gcG9pbnRzPSIyMDcsNTIgMjA4LjYsNTYuNCAyMTMsNTggMjA4LjYsNTkuNiAyMDcsNjQgMjA1LjQsNTkuNiAyMDEsNTggMjA1LjQsNTYuNCIgb3BhY2l0eT0iMC42MyIvPjwvZz48L3N2Zz4=";
+  "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLno5Dnn7MiPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIyNTQiIGhlaWdodD0iMjU0IiByeD0iNTUiIGZpbGw9IiMwRjEwMTMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLW9wYWNpdHk9IjAuMDgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwb2x5Z29uIHBvaW50cz0iMTI4LjAsNDguMCAxOTcuMyw4OC4wIDE5Ny4zLDE2OC4wIDEyOC4wLDIwOC4wIDU4LjcsMTY4LjAgNTguNyw4OC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNGMkYzRjUiIHN0cm9rZS13aWR0aD0iMTUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cG9seWdvbiBwb2ludHM9IjEyOC4wLDk0LjAgMTU3LjQsMTExLjAgMTU3LjQsMTQ1LjAgMTI4LjAsMTYyLjAgOTguNiwxNDUuMCA5OC42LDExMS4wIiBmaWxsPSIjNkU3QkYyIi8+Cjwvc3ZnPg==";
 
 function loadBrandLogo() {
   const host = $("#brandLogo");
@@ -1318,10 +1278,86 @@ function loadBrandLogo() {
 }
 
 /* ==================================================================
+ *  管理中心：本机插件生态与联动状态
+ * ================================================================== */
+async function openEcosystem() {
+  const overlay = el("div", { class: "modal-overlay" });
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    overlay.remove();
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+  };
+  const body = el("div", { class: "eco-body" }, [
+    el("p", { class: "modal-msg", text: "正在读取本机插件状态…" }),
+  ]);
+  const card = el("div", { class: "modal-card eco-card" }, [
+    el("h3", { class: "modal-title", text: "管理中心 · 生态" }),
+    body,
+    el("div", { class: "modal-actions" }, [
+      el("button", { class: "btn primary", type: "button", text: "关闭", onClick: close }),
+    ]),
+  ]);
+  overlay.appendChild(card);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) close();
+  });
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(overlay);
+
+  const stateText = { running: "运行中", disabled: "未启用", missing: "未安装" };
+  try {
+    const data = await apiGet("ecosystem");
+    if (!data || data.available === false || !data.snapshot) {
+      body.replaceChildren(
+        el("p", { class: "modal-msg", text: (data && data.text) || "管理中心尚未就绪。" })
+      );
+      return;
+    }
+    const snap = data.snapshot;
+    const counts = snap.counts || {};
+    const list = el("div", { class: "eco-list" });
+    for (const item of snap.companions || []) {
+      const dotClass =
+        item.state === "running" ? "dot ok" : item.state === "disabled" ? "dot warn" : "dot";
+      list.appendChild(
+        el("div", { class: "eco-item" }, [
+          el("div", { class: "eco-main" }, [
+            el("span", { class: "eco-name", text: item.display || item.name || "" }),
+            item.version
+              ? el("span", { class: "eco-ver", text: "v" + String(item.version).replace(/^v/, "") })
+              : null,
+          ]),
+          el("span", { class: "eco-state" }, [
+            el("i", { class: dotClass }),
+            el("span", { text: stateText[item.state] || "未知" }),
+          ]),
+        ])
+      );
+    }
+    const sig = data.signals || {};
+    const curfew = sig.curfew || {};
+    const curfewText = curfew.enabled
+      ? `宵禁 ${curfew.start || "—"}–${curfew.end || "—"}${sig.curfew_active ? "（生效中）" : "（未到时段）"}`
+      : "宵禁未开启";
+    const quietCount = Object.keys(sig.quiet_groups || {}).length;
+    const foot = el("p", {
+      class: "eco-note",
+      text:
+        `本机插件 ${counts.total ?? 0} 个（启用 ${counts.active ?? 0}）· 其它插件 ${counts.others ?? 0} 个（启用 ${counts.others_active ?? 0}）\n` +
+        `联动信号：${curfewText} · 处置后静默群 ${quietCount} 个`,
+    });
+    body.replaceChildren(list, foot);
+  } catch (e) {
+    body.replaceChildren(el("p", { class: "modal-msg", text: "读取失败：" + (e.message || e) }));
+  }
+}
+
+/* ==================================================================
  *  启动
  * ================================================================== */
 async function main() {
-  spawnParticles();
   loadBrandLogo();
 
   if (!bridge) {
@@ -1363,6 +1399,8 @@ async function main() {
   if (btnLottery) btnLottery.addEventListener("click", openShopView("prizes"));
   const btnOrders = $("#btnOrders");
   if (btnOrders) btnOrders.addEventListener("click", openShopView("orders"));
+  const btnEco = $("#btnEco");
+  if (btnEco) btnEco.addEventListener("click", openEcosystem);
   // 概览里的「待发放订单」卡片：点一下直接进订单页
   state.onGoView = (which) => openShopView(which)();
   $("#statusPill").addEventListener("click", () => {

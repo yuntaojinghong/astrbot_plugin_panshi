@@ -81,6 +81,7 @@ class PanshiWebController:
         routes: list[tuple[str, Callable, list[str], str]] = [
             ("/bootstrap", self.api_bootstrap, ["GET"], "面板初始化数据"),
             ("/overview", self.api_overview, ["GET"], "运行状态概览"),
+            ("/ecosystem", self.api_ecosystem, ["GET"], "管理中心：插件生态与联动状态"),
             ("/connection", self.api_connection, ["GET"], "协议端连接诊断"),
             ("/export", self.api_export, ["GET"], "导出全部配置"),
             ("/import", self.api_import, ["POST"], "导入配置备份"),
@@ -169,6 +170,8 @@ class PanshiWebController:
         return {
             "bootstrap": {"GET": "api_bootstrap"},
             "overview": {"GET": "api_overview"},
+            # 管理中心：插件生态（微光 / 自进化 / 其它插件）与联动信号
+            "ecosystem": {"GET": "api_ecosystem"},
             "connection": {"GET": "api_connection"},
             "export": {"GET": "api_export"},
             "import": {"POST": "api_import"},
@@ -329,6 +332,20 @@ class PanshiWebController:
 
     async def api_overview(self):
         return _ok(self.service.overview())
+
+    async def api_ecosystem(self):
+        """管理中心面板：插件生态快照 + 联动信号 + 一屏文本。"""
+        eco = getattr(self.service, "ecosystem", None)
+        if eco is None:
+            return _ok({"available": False, "text": "管理中心尚未就绪"})
+        force = _query_bool("force")
+        snapshot = eco.snapshot(force=force)
+        return _ok({
+            "available": True,
+            "snapshot": snapshot,
+            "signals": eco.signals_view(),
+            "text": eco.status_text(),
+        })
 
     async def api_connection(self):
         """协议端连接诊断：供面板「重新检测」使用。"""

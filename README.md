@@ -4,13 +4,13 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.16.1-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.17.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.16.1** · 56 个指令 · 8 个 LLM 工具 · 11 类功能 · 10 组配置
+> **当前版本 v1.17.0** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
 
 
 ## ✨ 特色
@@ -31,6 +31,7 @@
 | 🎛️ **群内面板与自检** | `/面板` 直接在群里查看与改配置，`/自检` 一键体检依赖与协议端状态 |
 | 💾 **零依赖存储** | JSON 文件持久化，无数据库，即装即用 |
 | 🧩 **模块化架构** | 每个功能独立模块，二次开发只需照着模板加 |
+| 🧭 **管理中心** | 磐石同时是本机插件的管理中心：真实发现所有插件状态（微光 / 自进化 / 其它），向 AI 注入生态摘要、提供 LLM 工具与 `/生态` 指令，并把宵禁与处置静默联动给微光 |
 
 ## 🖥️ 配置面板
 
@@ -54,6 +55,7 @@
 | **配置备份** | 一键导出全部配置（含各群独立配置）为 JSON；换机或改坏时可一键导入恢复 |
 | **按群独立配置** | 选中任意群，可「改为独立配置」单独设置该群规则；不想改了随时「恢复默认」回到继承状态 |
 | **跟随默认** | 群默认继承全局配置，此时表单只读预览。切换群/保存都会自动落盘 |
+| **生态（顶栏）** | 点顶栏「生态」弹出管理中心：本机插件总数与启用数、微光 / 自进化运行状态与版本、宵禁与处置后静默信号 |
 
 ### 配置项提示
 
@@ -64,6 +66,40 @@
 - 「警告记录有效期」→ 超过有效期自动清除，0 表示永久
 
 > **要求**：AstrBot **4.24.2 或更高版本**。低版本没有插件 Pages 机制，面板不会出现，但群管功能不受影响。
+
+## 🧭 管理中心：本机插件生态与联动
+
+磐石不只是群管，还是 AstrBot 的「管理中心」——让 AI 知道本机装了哪些插件、各自什么状态，而不是靠猜。
+
+### 能做什么
+
+| 能力 | 说明 |
+| --- | --- |
+| **真实发现** | 从 AstrBot 插件管理器读取本机所有插件（名称、显示名、版本、是否启用），逐个追踪「微光 · 主动关怀」「自进化」 |
+| **实例优先** | 伴侣插件优先调用自己的 `get_ecosystem_status()`；拿不到时回退读 `<plugin_data>/<插件名>/ecosystem_status.json` |
+| **注入给 AI** | 每次请求前把 `[磐石管理中心]` 摘要附到系统提示：插件总数、各伴侣插件运行摘要、其它插件启停情况、当前群联动状态 |
+| **LLM 工具** | `panshi_ecosystem_status`：可按插件名查询细节（`detail=true`），支持「磐石 / 微光 / 自进化」及常用别名 |
+| **群内与面板** | `/生态`（别名 `/插件状态`、`/管理中心`）一屏看全；问「其它插件什么状态」会由管理中心应答；面板顶栏「生态」弹窗展示 |
+
+### 联动信号（磐石 → 微光）
+
+- `_apply_automate_sync` / `initialize` 时把全局宵禁时段与按群覆盖写入 `plugin_data/astrbot_plugin_panshi/ecosystem_signals.json`。
+- 每次 `set_group_ban` / `set_group_kick` / `set_group_whole_ban` 成功后写入该群静默窗口（`enforce_quiet_minutes`，默认 10 分钟）。
+- 微光调度器（含即时搭话）读取该文件遵守静默；微光可在自己的 `ecosystem` 配置里关掉 `link_panshi_quiet`。
+- 自进化通过 `ecosystem_style(group_id)` 把本群风格倾向交给微光，具体由微光侧 `link_evolve_style` 控制。
+
+### 配置（`ecosystem` 分组）
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 管理中心总开关（关闭后不注入、不响应 `/生态` 与工具） |
+| `llm_inject` | `true` | 是否把生态摘要注入系统提示 |
+| `link_weiguang_quiet` | `true` | 是否把宵禁与处置静默信号写给微光 |
+| `enforce_quiet_minutes` | `10` | 处置成功后让微光静默的分钟数 |
+
+> 管理中心对其它插件的读取全部包在异常保护里：插件缺失、接口报错、文件不存在都只是该行显示「未安装 / 未启用」，不影响群管主流程。
+
+---
 
 ## 📦 安装
 
@@ -84,7 +120,7 @@ git clone https://github.com/yuntaojinghong/astrbot_plugin_panshi.git
 ### 安装后配置
 
 前往**插件详情页 → Pages → settings** 打开配置面板（推荐），
-或在插件配置页直接编辑七组配置项，发送 `/群管帮助` 查看完整指令。
+或在插件配置页直接编辑十一组配置项，发送 `/群管帮助` 查看完整指令。
 
 
 ## ⌨️ 指令一览
@@ -402,6 +438,23 @@ python _selftest.py
 ## 📝 更新日志
 
 完整历史见 [Releases 页面](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)。
+
+### v1.17.0 — 管理中心：本机插件生态与联动
+
+**新功能**
+
+- **管理中心**（`core/ecosystem.py`）：真实发现本机插件并汇总微光 / 自进化状态；系统提示注入 `[磐石管理中心]` 摘要；新增 LLM 工具 `panshi_ecosystem_status`；新增 `/生态` 指令（别名 `/插件状态`、`/管理中心`）；配置面板顶栏新增「生态」弹窗。
+- **联动信号**：同步宵禁时段（含按群覆盖）与每次禁言 / 踢出 / 全体禁言后的静默窗口，写入 `ecosystem_signals.json` 供微光调度器遵守。
+- **新配置分组** `ecosystem`：`enabled`、`llm_inject`、`link_weiguang_quiet`、`enforce_quiet_minutes`（默认 10 分钟）。
+
+**界面**
+
+- 配置面板改为极简风格：去掉极光 / 粒子背景层，细边线、扁平卡片、单一靛蓝强调色；顶栏按钮改为纯文字；图标更新为极简六边形。
+- 说明站同步改为极简风格，并补充管理中心与联动说明。
+
+**测试**
+
+- `_selftest.py` 新增 `test_ecosystem`：插件发现、缺失插件、AI 摘要注入、联动信号写入、宵禁同步、按名查询与问句闸门全部通过。
 
 ### v1.16.1 — 修：磐石抢了别的插件的接口
 

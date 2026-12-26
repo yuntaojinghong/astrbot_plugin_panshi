@@ -72,6 +72,26 @@ class BaseHandle:
                 if status == "failed" or (retcode not in (None, 0)):
                     reason = result.get("message") or result.get("wording") or result
                     return False, humanize(reason)
+            # ---- 联动：处置成功就告知微光「这个群刚处理过人，先别主动开口」 ----
+            try:
+                from .ecosystem import record_enforcement
+
+                gid = (params or {}).get("group_id")
+                if gid not in (None, "") and action in (
+                    "set_group_ban", "set_group_kick", "set_group_whole_ban"
+                ):
+                    record_enforcement(
+                        gid,
+                        {
+                            "set_group_ban": "禁言",
+                            "set_group_kick": "踢出",
+                            "set_group_whole_ban": "全体禁言",
+                        }.get(action, action),
+                        cfg=self.cfg,
+                        data_dir=getattr(self.db, "data_dir", None),
+                    )
+            except Exception:
+                pass
             return True, result
         except Exception as e:
             logger.warning(f"[磐石] 调用 {action} 失败: {e}")

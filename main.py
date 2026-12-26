@@ -33,11 +33,13 @@ from .core import (
     PanelHandle,
     SanguanwuHandle,
     ContractHandle,
+    Ecosystem,
     WarningHandle,
     WelcomeHandle,
     DefenseState,
     allow,
     is_self_defense,
+    is_ecosystem_query,
     is_plugin_query,
     looks_like_command,
 )
@@ -137,6 +139,9 @@ class PanshiPlugin(Star):
         # 已解析的群列表（宵禁用）
         self._enabled_groups: list[str] = []
 
+        # 管理中心：插件生态聚合 + 给微光/自进化的联动信号
+        self.ecosystem = Ecosystem(context, self.cfg, self.db, data_dir)
+
         # 配置面板（WebUI Pages）
         self.web = None
         self._register_pages(context)
@@ -155,6 +160,8 @@ class PanshiPlugin(Star):
             # 把商城句柄挂到 service 上，面板就能直接读写商品与奖池
             # （见 pages_api 的 /shop/* 路由）
             service.shop = self.shop
+            # 管理中心句柄：面板「生态」页读插件状态与联动信号
+            service.ecosystem = self.ecosystem
             self.web = PanshiWebController(context, service)
             # 面板保存全局配置后，让宵禁等自动化设置立即生效（不用重载插件）
             self.web.on_config_saved = self._apply_automate_sync
@@ -181,6 +188,8 @@ class PanshiPlugin(Star):
             self.automate.bind_announce_sender(self._send_group_text)
             self.automate.bind_groups_provider(self._current_group_ids)
             await self.automate.apply_now()
+            # 把宵禁时段与处置静默窗口写进联动信号文件（微光会读）
+            self.ecosystem.sync_signals()
             self._clean_legacy_shop_config()
             # 配置可能在插件加载后又被改过，这里再同步一次积分共用模式
             self._sync_points_mode()
@@ -346,6 +355,11 @@ class PanshiPlugin(Star):
         # 积分共用模式也是「保存即生效」，顺手一起同步
         self._sync_points_mode()
         try:
+            # 联动信号（宵禁时段 / 各群独立宵禁）跟着配置一起刷新
+            self.ecosystem.sync_signals()
+        except Exception as e:
+            logger.debug(f"[磐石] 同步联动信号失败: {e}")
+        try:
             state = await self.automate.apply_now()
             if state != "off":
                 logger.info(f"[磐石] 宵禁状态已即时同步: {state}")
@@ -384,6 +398,28 @@ class PanshiPlugin(Star):
                 f"[磐石] 宵禁全体禁言失败(账号 {sid or '默认'}): {err}"
             )
         return False
+
+    # ========== 管理中心：让模型天然知道插件生态（系统提示注入） ==========
+    @filter.on_llm_request()
+    async def on_llm_request(self, event: AstrMessageEvent, req):
+        """把插件生态的真实状态注入系统提示。
+
+        这样模型不必猜就能回答「微光开着吗 / 自进化学到了什么」，
+        也不会一本正经地说「某插件还没启用」——那是它自己编的，这里给的是事实。
+        同一个请求只注入一次（工具调用会反复触发本钩子，按标记跳过）。
+        """
+        try:
+            if not self.ecosystem.inject_enabled or req is None:
+                return
+            block = self.ecosystem.summary_text(get_group_id(event) or None)
+            if not block:
+                return
+            current = str(getattr(req, "system_prompt", "") or "")
+            if "[磐石管理中心]" in current:
+                return
+            req.system_prompt = f"{current}\n\n{block}".strip() if current else block
+        except Exception as e:
+            logger.warning(f"[磐石] 注入插件生态摘要失败（不影响正常对话）: {e}")
 
     # ========== 群消息总入口（事件监听，优先级低于指令） ==========
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
@@ -558,6 +594,18 @@ class PanshiPlugin(Star):
                         yield event.plain_result(result)
                         return
                 return
+
+            # 6b.4 管理中心：问到插件生态 / 微光 / 自进化状态时，直接报真实状态，
+            #       不让模型凭印象编「某个插件没装/没开」。
+            try:
+                if is_ecosystem_query(text, addressed=self._addressed_to_bot(event)) \
+                        and self.ecosystem.enabled:
+                    logger.info(f"[磐石] 管理中心应答（不交给模型）：{text[:30]}")
+                    yield event.plain_result(self.ecosystem.status_text(group_id))
+                    self._consume(event)
+                    return
+            except Exception as e:
+                logger.warning(f"[磐石] 管理中心应答异常: {e}")
 
             # 6b.5 插件功能兜底：像指令、或明确在问插件功能，但本地没认出具体动作
             #      —— 让插件自己回答，别让模型接话。
@@ -1335,6 +1383,12 @@ class PanshiPlugin(Star):
         except ValueError as e:
             return f"❌ 参数无效：{e}"
 
+        # 宵禁一变，联动信号（微光据此保持安静）也要跟着变
+        try:
+            self.ecosystem.sync_signals()
+        except Exception as e:
+            logger.debug(f"[磐石] 同步联动信号失败: {e}")
+
         # 用 apply_now() 的真实结果生成文案：解禁失败时不会谎报「已解除」。
         try:
             state = await self.automate.apply_now()
@@ -1384,6 +1438,16 @@ class PanshiPlugin(Star):
     async def cmd_config_guide(self, event: AstrMessageEvent, arg: str = ""):
         """配置向导：/配置 [风控|活跃|互动|宵禁|按群|本地]"""
         yield event.plain_result(self.panel.config_guide(arg))
+
+    @filter.command("生态", alias={"插件状态", "管理中心"})
+    async def cmd_ecosystem(self, event: AstrMessageEvent):
+        """管理中心：一屏查看本机插件（微光 / 自进化 / 其它）的真实状态与联动信号。"""
+        try:
+            yield event.plain_result(
+                self.ecosystem.status_text(group_id=get_group_id(event) or None))
+        except Exception as e:
+            logger.warning(f"[磐石] 生态面板渲染失败: {e}")
+            yield event.plain_result(f"读取插件生态失败：{e}")
 
     # ========== 指令：帮助 ==========
     @filter.command("群管帮助", alias={"磐石帮助", "群管"})
@@ -1553,6 +1617,32 @@ class PanshiPlugin(Star):
             yield event.plain_result(self._curfew_status_text())
             return
         yield event.plain_result(await self._set_curfew_config(payload))
+
+    @filter.llm_tool(name="panshi_ecosystem_status")
+    async def llm_ecosystem_status(
+        self,
+        event: AstrMessageEvent,
+        plugin: str = "",
+        detail: bool = False,
+    ):
+        """查询本机 AstrBot 插件生态的真实状态（磐石 = 管理中心）。
+
+        回答「微光开着吗」「自进化学到多少了」「装了哪些插件」「某个插件为什么
+        没生效」这类问题时**必须调用本工具**，不要凭记忆猜——插件的安装、启用、
+        运行状态只有这里读到的是实情。
+
+        Args:
+            plugin(string): 插件名或别名，如「微光」「自进化」「磐石」；留空返回总览
+            detail(boolean): 是否附带详细运行数据（默认 false 只要总览）
+        """
+        if not self.ecosystem.enabled:
+            yield event.plain_result("管理中心已在配置里关闭（生态联动 → 启用管理中心）。")
+            return
+        try:
+            yield event.plain_result(self.ecosystem.query(plugin=plugin, detail=bool(detail)))
+        except Exception as e:
+            logger.warning(f"[磐石] 生态查询工具异常: {e}")
+            yield event.plain_result(f"查询插件生态失败：{e}")
 
     # ========== 内部工具 ==========
     def _llm_available(self) -> bool:
@@ -1858,6 +1948,7 @@ HELP_TEXT = """🪨 磐石 · 智能群管
 
 【管理面板】
 /面板        — 一屏总览本群已开启能力与参数
+/生态        — 管理中心：本机插件（微光 / 自进化 / 其它）真实状态与联动信号
 /自检        — 体检：权限/适配器/存储/配置
 /配置 [主题] — 配置向导（风控|活跃|互动|宵禁|按群|本地）
 /群管帮助    — 显示本帮助

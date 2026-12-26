@@ -23,6 +23,12 @@ from .sanguanwu import SanguanwuHandle
 from .contract import ContractHandle
 from .panel import PanelHandle
 from .intent_executor import IntentExecutor
+from .ecosystem import (
+    Ecosystem,
+    is_ecosystem_query,
+    record_enforcement,
+    read_signals,
+)
 
 __all__ = [
     "BaseHandle",
@@ -58,4 +64,8 @@ __all__ = [
     "SanguanwuHandle",
     "ContractHandle",
     "PanelHandle",
+    "Ecosystem",
+    "is_ecosystem_query",
+    "record_enforcement",
+    "read_signals",
 ]

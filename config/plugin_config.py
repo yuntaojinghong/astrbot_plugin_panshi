@@ -18,7 +18,7 @@ from astrbot.api import logger
 
 # 配置分组的展示顺序（与 _conf_schema.json 的 key 一致）
 GROUP_ORDER = ["basic", "guard", "welcome", "warning", "smart", "activity",
-               "game", "contract", "automate", "interact"]
+               "game", "contract", "automate", "interact", "ecosystem"]
 
 #: 不显示在插件面板上的分组。目前为空。
 #:
@@ -40,6 +40,7 @@ GROUP_ICONS = {
     "shop": "🛒",
     "automate": "🌙",
     "interact": "🎯",
+    "ecosystem": "🧩",
 }
 
 

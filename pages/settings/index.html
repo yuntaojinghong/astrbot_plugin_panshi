@@ -4,21 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>磐石 · 配置面板</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F1013'/%3E%3Cpolygon points='16,5 25.5,10.5 25.5,21.5 16,27 6.5,21.5 6.5,10.5' fill='none' stroke='%23F2F3F5' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpolygon points='16,11.5 20.5,14 20.5,18 16,20.5 11.5,18 11.5,14' fill='%236E7BF2'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <!-- 背景动效层：极光光斑 + 漂浮粒子 + 网格（纯 CSS，不依赖任何库） -->
-    <div class="bg-layer" aria-hidden="true">
-      <div class="bg-aurora bg-aurora-1"></div>
-      <div class="bg-aurora bg-aurora-2"></div>
-      <div class="bg-aurora bg-aurora-3"></div>
-      <div class="bg-grid"></div>
-      <div class="bg-particles" id="bgParticles"></div>
-      <div class="bg-noise"></div>
-    </div>
-
     <div class="app">
-      <!-- 顶部栏 -->
+      <!-- 顶栏 -->
       <header class="topbar">
         <div class="brand">
           <!--
@@ -44,17 +35,20 @@
             <i id="statusDot" class="dot"></i>
             <span id="statusText">连接中…</span>
           </button>
-          <button id="btnShop" class="btn ghost" title="增删商品">
-            <span class="btn-icon">🛒</span>商品
+          <button id="btnEco" class="btn ghost" type="button" title="管理中心：本机插件与联动状态">
+            生态
           </button>
-          <button id="btnLottery" class="btn ghost" title="增删奖品、调概率">
-            <span class="btn-icon">🎰</span>抽奖
+          <button id="btnShop" class="btn ghost" type="button" title="增删商品">
+            商品
           </button>
-          <button id="btnOrders" class="btn ghost" title="待人工发放的订单，可核销">
-            <span class="btn-icon">📮</span>订单
+          <button id="btnLottery" class="btn ghost" type="button" title="增删奖品、调概率">
+            抽奖
           </button>
-          <button id="btnReload" class="btn ghost">
-            <span class="btn-icon">⟳</span>刷新
+          <button id="btnOrders" class="btn ghost" type="button" title="待人工发放的订单，可核销">
+            订单
+          </button>
+          <button id="btnReload" class="btn ghost" type="button" title="重新拉取数据">
+            刷新
           </button>
         </div>
       </header>
@@ -74,7 +68,7 @@
           <div class="sidebar-head">
             <span class="sidebar-title">群聊列表</span>
             <span id="groupCount" class="sidebar-count"></span>
-            <button id="btnSync" class="btn tiny">
+            <button id="btnSync" class="btn tiny" type="button">
               <span class="btn-icon">⇵</span>同步
             </button>
           </div>
@@ -95,7 +89,7 @@
         <!-- 右侧：配置表单 -->
         <main id="content" class="content">
           <div class="placeholder">
-            <div class="placeholder-icon">🪨</div>
+            <div class="placeholder-icon">◈</div>
             <p>正在加载…</p>
           </div>
         </main>

@@ -912,5 +912,35 @@
         "hint": "会显示在「/我的卖身契」与群公告里，纯玩笑性质。"
       }
     }
+  },
+  "ecosystem": {
+    "description": "管理中心 · 生态联动",
+    "type": "object",
+    "items": {
+      "enabled": {
+        "description": "启用管理中心",
+        "type": "bool",
+        "default": true,
+        "hint": "磐石作为 AstrBot 的管理中心：汇总本机插件（微光 / 自进化 / 其它）的真实状态，并让 AI 能查询。关闭后 /生态 与生态查询工具不可用。"
+      },
+      "llm_inject": {
+        "description": "让 AI 自动知道插件状态",
+        "type": "bool",
+        "default": true,
+        "hint": "每次调用模型前，把插件生态的真实状态摘要注入系统提示。这样 AI 不用猜就知道微光、自进化是否启用、学了多少，也不会编造「某插件没装」。只占几十个字。"
+      },
+      "link_weiguang_quiet": {
+        "description": "向微光提供静默信号",
+        "type": "bool",
+        "default": true,
+        "hint": "磐石处于宵禁时段、或刚处置过群成员时，微光会读到信号并暂不主动开口，避免在气头上添话。关闭后微光不再受磐石信号影响。"
+      },
+      "enforce_quiet_minutes": {
+        "description": "处置后静默时长（分钟）",
+        "type": "int",
+        "default": 10,
+        "hint": "禁言 / 踢出 / 全体禁言成功后，向微光建议保持安静的分钟数。0 表示不产生静默窗口。"
+      }
+    }
   }
 }

@@ -709,6 +709,15 @@ class Storage:
     def get_group_override(self, group_id) -> dict:
         return dict(self._data["groups"].get(str(group_id), {}))
 
+    def list_group_overrides(self) -> dict:
+        """返回全部按群覆盖（副本），供生态联动读取各群视角的配置。"""
+        with self._lock:
+            return {
+                str(gid): dict(ov)
+                for gid, ov in (self._data.get("groups") or {}).items()
+                if isinstance(ov, dict)
+            }
+
     # ---------- 宵禁全体禁言状态（持久化，跨重启可恢复）----------
     def get_curfew_banned(self) -> list[str]:
         """返回「当前被磐石宵禁置为全体禁言」的群号列表。
