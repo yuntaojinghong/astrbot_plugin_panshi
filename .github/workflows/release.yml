@@ -22,6 +22,20 @@ jobs:
       - name: Build packages
         run: python scripts/build_release.py
 
+      - name: 选择可用的发布令牌（PAT 失效时回退 GITHUB_TOKEN）
+        id: release_token
+        env:
+          PAT: ${{ secrets.RELEASE_TOKEN }}
+          DEFAULT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          token="$DEFAULT_TOKEN"
+          if [ -n "$PAT" ] && curl -sf -H "Authorization: Bearer $PAT" https://api.github.com/user >/dev/null; then
+            token="$PAT"
+          elif [ -n "$PAT" ]; then
+            echo "::warning::RELEASE_TOKEN 已失效（Bad credentials），本次回退到 GITHUB_TOKEN，发布者会显示为 github-actions[bot]。请更新仓库 Secret RELEASE_TOKEN。"
+          fi
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -29,7 +43,7 @@ jobs:
           # 不传时 action 回落到内置 GITHUB_TOKEN，它属于 github-actions[bot]，
           # release 页面就会显示成机器人发布的。
           # secret 缺失时自动回退到 GITHUB_TOKEN，workflow 仍然可用。
-          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.release_token.outputs.token }}
           files: |
             dist/astrbot_plugin_panshi.zip
             dist/astrbot_plugin_panshi.tar.gz
