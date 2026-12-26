@@ -5870,7 +5870,7 @@ def test_ecosystem(inst):
             return {"summary": "总开关开 · 生效会话 2/2 · 记忆 42 条", "memories": 42}
 
     stars = [
-        _Meta("astrbot_plugin_panshi", version="v1.17.0"),
+        _Meta("astrbot_plugin_panshi", version="v1.17.1"),
         _Meta("astrbot_plugin_proactive_care", star_cls=_Companion(), desc="微光"),
         _Meta("astrbot_plugin_self_evolve", activated=False),
         _Meta("astrbot_plugin_other", desc="别的插件"),

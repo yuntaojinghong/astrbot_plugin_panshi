@@ -4,13 +4,13 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.17.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.17.1-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.17.0** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
+> **当前版本 v1.17.1** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
 
 
 ## ✨ 特色
@@ -438,6 +438,11 @@ python _selftest.py
 ## 📝 更新日志
 
 完整历史见 [Releases 页面](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)。
+
+### v1.17.1 — 图标与项目主页改版
+
+- **新图标**：切面靛蓝宝石（六块受光切面 + 左上高光星），面板内嵌品牌 logo、favicon 与 `docs/index.html` 同步更新。
+- **项目主页动效**：首屏粒子网络、面板预览（数字滚动、进度动画、流光）、滚动渐显、联动流程流动光点、滚动进度条。
 
 ### v1.17.0 — 管理中心：本机插件生态与联动
 

@@ -349,10 +349,67 @@
     .ver { display: none; }
     .mock-stats.four { grid-template-columns: repeat(2, 1fr); }
   }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
+
+
+  /* ================= 动效 ================= */
+  .hero { position: relative; overflow: hidden; }
+  .hero > .wrap { position: relative; z-index: 1; }
+  .fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .sp { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, var(--accent-bright), var(--accent)); pointer-events: none; }
+  .nav-links a { position: relative; }
+  .nav-links a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1.5px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+  .nav-links a:hover::after { transform: scaleX(1); }
+  .brand svg { transition: transform .45s cubic-bezier(.2,.9,.25,1.2), filter .3s; }
+  .brand:hover svg { transform: rotate(-8deg) scale(1.08); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent-bright) 65%, transparent)); }
+  .mock-brand svg { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
+  .btn { position: relative; overflow: hidden; transition: background .16s, border-color .16s, transform .16s, box-shadow .2s; }
+  .btn:hover { box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--accent-bright) 60%, transparent); }
+  .btn.primary::after { content: ""; position: absolute; top: 0; bottom: 0; left: -70%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); transform: skewX(-18deg); opacity: 0; pointer-events: none; }
+  .ico { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+  .card:hover .ico { transform: translateY(-2px) rotate(-5deg) scale(1.06); box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent-bright) 75%, transparent); }
+  .card:hover { box-shadow: 0 18px 40px -30px color-mix(in srgb, var(--accent-bright) 55%, transparent); }
+  .step { transition: background .25s; }
+  .step:hover { background: color-mix(in srgb, var(--accent-soft) 42%, transparent); }
+  .table-wrap tbody tr { transition: background .2s; }
+
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    h1 em { background: linear-gradient(100deg, var(--accent) 0%, var(--accent-bright) 28%, color-mix(in srgb, var(--accent-bright) 42%, white) 50%, var(--accent-bright) 72%, var(--accent) 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: sheenText 7s linear infinite; }
   }
+  @keyframes sheenText { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  body::before { animation: aurora 26s ease-in-out infinite alternate; will-change: transform; }
+  @keyframes aurora { from { transform: translate3d(0, 0, 0) scale(1.04); } to { transform: translate3d(-2%, 1.6%, 0) scale(1.1); } }
+  .hero-copy > * { animation: rise .8s cubic-bezier(.2,.7,.2,1) both; }
+  .hero-copy > *:nth-child(1) { animation-delay: .04s; }
+  .hero-copy > *:nth-child(2) { animation-delay: .1s; }
+  .hero-copy > *:nth-child(3) { animation-delay: .18s; }
+  .hero-copy > *:nth-child(4) { animation-delay: .26s; }
+  .hero-copy > *:nth-child(5) { animation-delay: .34s; }
+  .hero-copy > *:nth-child(6) { animation-delay: .42s; }
+  .hero-copy > *:nth-child(7) { animation-delay: .5s; }
+  .hero-art { animation: rise 1s cubic-bezier(.2,.7,.2,1) .24s both; }
+  @keyframes rise { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
+  .hero-art::before { animation: tilt 11s ease-in-out infinite alternate; }
+  @keyframes tilt { from { transform: rotate(2.2deg); } to { transform: rotate(3.6deg) scale(1.015); } }
+  .hero-art .mock { animation: floaty 7.5s ease-in-out infinite alternate; }
+  @keyframes floaty { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+  .mock::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--accent-bright) 12%, transparent) 50%, transparent 58%); transform: translateX(-120%); animation: sheen 8s 1.2s ease-in-out infinite; }
+  @keyframes sheen { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
+  .mp i { --pulse: var(--ok); animation: pulseDot 2.4s ease-out infinite; }
+  .mp.warm i { --pulse: var(--accent-bright); }
+  @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse) 65%, transparent); } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
+  .btn.primary:hover::after { animation: shine .7s ease; }
+  @keyframes shine { 0% { left: -70%; opacity: 0; } 20% { opacity: 1; } 100% { left: 130%; opacity: 0; } }
+  .reveal { opacity: 0; }
+  .reveal.in { opacity: 1; animation: revealUp .72s cubic-bezier(.2,.7,.2,1) var(--d, 0ms) both; }
+  @keyframes revealUp { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
+  .node.current { animation: nodeBreath 4.2s ease-in-out infinite; }
+  @keyframes nodeBreath { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-bright) 0%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-bright) 15%, transparent); } }
+  .arrow .fd { fill: var(--accent-bright); filter: drop-shadow(0 0 4px var(--accent-bright)); animation: flowDot 2.6s cubic-bezier(.55, 0, .45, 1) infinite; }
+  @keyframes flowDot { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(54px); opacity: 0; } }
+  .bars .track i, .prob .fill { transition: width 1.15s cubic-bezier(.2,.8,.2,1); }
+  .meter i { transform-origin: 0 50%; transition: transform 1.15s cubic-bezier(.2,.8,.2,1); }
+  .mock-msg.typing::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.16em; background: var(--accent); animation: blink .75s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
 </style>
 </head>
 <body>
@@ -360,11 +417,7 @@
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#top">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="#0F1013"/>
-        <polygon points="16,4.5 25.5,10 25.5,22 16,27.5 6.5,22 6.5,10" fill="none" stroke="#F2F3F5" stroke-width="2.2" stroke-linejoin="round"/>
-        <rect x="12.8" y="12.8" width="6.4" height="6.4" rx="1.4" fill="#6E7BF2"/>
-      </svg>
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><defs><linearGradient id="pgN" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9D1FF"/><stop offset=".5" stop-color="#7C88F6"/><stop offset="1" stop-color="#4550D4"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="#0D1022"/><polygon points="16.0,5.0 25.5,10.5 25.5,21.5 16.0,27.0 6.5,21.5 6.5,10.5" fill="url(#pgN)" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.3" stroke-linejoin="round"/><polygon points="16.0,10.2 21.0,13.1 21.0,18.9 16.0,21.8 11.0,18.9 11.0,13.1" fill="#E8EBFF"/></svg>
       磐石 · 智能群管
     </a>
     <nav class="nav-links">
@@ -375,7 +428,7 @@
       <a href="#install">安装</a>
     </nav>
     <div class="nav-right">
-      <span class="ver">v1.17.0</span>
+      <span class="ver">v1.17.1</span>
       <a class="gh" href="https://github.com/yuntaojinghong/astrbot_plugin_panshi" aria-label="GitHub">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
         GitHub
@@ -417,7 +470,7 @@
       <div class="hero-art" aria-hidden="true">
         <div class="mock">
           <div class="mock-top">
-            <div class="mock-brand"><i class="rock"></i>磐石 <small>智能群管</small></div>
+            <div class="mock-brand"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><defs><linearGradient id="pgM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9D1FF"/><stop offset=".5" stop-color="#7C88F6"/><stop offset="1" stop-color="#4550D4"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="#0D1022"/><polygon points="16.0,5.0 25.5,10.5 25.5,21.5 16.0,27.0 6.5,21.5 6.5,10.5" fill="url(#pgM)" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.3" stroke-linejoin="round"/><polygon points="16.0,10.2 21.0,13.1 21.0,18.9 16.0,21.8 11.0,18.9 11.0,13.1" fill="#E8EBFF"/></svg> 磐石 <small>智能群管</small></div>
             <div class="mt">
               <span class="mp"><i></i>协议端在线</span>
               <span class="mp warm"><i></i>纳管 3 群</span>
@@ -741,5 +794,192 @@
     });
   });
 </script>
+
+
+
+
+<script>
+(function () {
+  'use strict';
+  var hero = document.querySelector('.hero');
+  var RGB = '110,123,242';
+
+  /* 顶部滚动进度 */
+  var bar = document.createElement('div');
+  bar.className = 'sp';
+  document.body.appendChild(bar);
+  var ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      bar.style.transform = 'scaleX(' + Math.min(1, y / max).toFixed(4) + ')';
+      ticking = false;
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  /* 滚动渐显 */
+  var revealEls = [].slice.call(document.querySelectorAll('.sec-head, .bento > .card, .eco-box, .flow .node, .eco-notes .note, .steps > .step, .table-wrap, .install-grid > *, .support'));
+  revealEls.forEach(function (el) {
+    var sibs = [].slice.call(el.parentElement.children).filter(function (c) { return revealEls.indexOf(c) !== -1; });
+    var i = Math.max(0, sibs.indexOf(el));
+    el.style.setProperty('--d', Math.min(360, i * 70) + 'ms');
+    el.classList.add('reveal');
+  });
+  if (!('IntersectionObserver' in window)) {
+    revealEls.forEach(function (el) { el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    revealEls.forEach(function (el) { io.observe(el); });
+  }
+
+  /* 联动箭头上的流动光点 */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  [].forEach.call(document.querySelectorAll('.arrow svg'), function (svg) {
+    var c = document.createElementNS(SVGNS, 'circle');
+    c.setAttribute('cx', '4'); c.setAttribute('cy', '6'); c.setAttribute('r', '2.4');
+    c.setAttribute('class', 'fd');
+    svg.appendChild(c);
+  });
+
+  /* 数字滚动 */
+  function runCounter(el) {
+    var node = el.firstChild;
+    if (!node || node.nodeType !== 3) return;
+    var m = /^(\d+)([\s\S]*)$/.exec(node.nodeValue);
+    if (!m) return;
+    var target = parseInt(m[1], 10), tail = m[2];
+    if (target === 0) { node.nodeValue = String(target) + tail; return; }
+    var t0 = null, dur = 1100;
+    function step(ts) {
+      if (t0 === null) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      node.nodeValue = String(Math.round(target * (1 - Math.pow(1 - p, 3)))) + tail;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    node.nodeValue = '0' + tail;
+    requestAnimationFrame(step);
+  }
+  [].slice.call(document.querySelectorAll('.mock-stats b')).forEach(function (el, i) {
+    setTimeout(function () { runCounter(el); }, 420 + i * 90);
+  });
+
+  /* 进度条 / 条形图入场 */
+  var growSel = '.meter i';
+  var growMode = 'scale';
+  if (growSel) {
+    [].slice.call(document.querySelectorAll(growSel)).forEach(function (el, i) {
+      if (growMode === 'width') {
+        var w = el.getBoundingClientRect().width;
+        if (!w) return;
+        el.style.width = '0px';
+        setTimeout(function () { el.style.width = w + 'px'; }, 520 + i * 110);
+      } else {
+        el.style.transform = 'scaleX(0)';
+        setTimeout(function () { el.style.transform = 'scaleX(1)'; }, 520 + i * 110);
+      }
+    });
+  }
+
+  /* 主消息打字机（只处理纯文本） */
+  var msg = document.querySelector('.mock-msg');
+  if (msg && !msg.children.length) {
+    var full = msg.textContent;
+    msg.style.minHeight = msg.offsetHeight + 'px';
+    msg.textContent = '';
+    msg.classList.add('typing');
+    var idx = 0;
+    setTimeout(function () {
+      var timer = setInterval(function () {
+        idx += 1;
+        msg.textContent = full.slice(0, idx);
+        if (idx >= full.length) { clearInterval(timer); msg.classList.remove('typing'); }
+      }, 34);
+    }, 1050);
+  }
+
+  /* 首屏粒子 */
+  if (hero) {
+    var cv = document.createElement('canvas');
+    cv.className = 'fx';
+    cv.setAttribute('aria-hidden', 'true');
+    hero.insertBefore(cv, hero.firstChild);
+    var ctx = cv.getContext('2d');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = 0, H = 0, parts = [], running = true, raf = null;
+    function seed() {
+      parts = [];
+      var n = Math.max(14, Math.min(46, Math.round(W / 26)));
+      for (var i = 0; i < n; i++) {
+        parts.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.7 + 0.6, v: Math.random() * 0.32 + 0.08, p: Math.random() * 6.283, o: Math.random() * 0.46 + 0.22, s: Math.random() * 0.9 + 0.4 });
+      }
+    }
+    function size() {
+      W = hero.clientWidth; H = hero.clientHeight;
+      cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seed();
+    }
+    function tick(ts) {
+      if (!running) return;
+      ctx.clearRect(0, 0, W, H);
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1;
+      for (var i = 0; i < parts.length; i++) {
+        var a1 = parts[i];
+        for (var j = i + 1; j < parts.length; j++) {
+          var a2 = parts[j];
+          var ddx = a1.x - a2.x, ddy = a1.y - a2.y, d2 = ddx * ddx + ddy * ddy;
+          if (d2 < 12500) {
+            ctx.strokeStyle = 'rgba(' + RGB + ',' + ((1 - d2 / 12500) * 0.16).toFixed(3) + ')';
+            ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+          }
+        }
+      }
+      for (var i = 0; i < parts.length; i++) {
+        var q = parts[i];
+        q.y -= q.v;
+        q.x += Math.sin(ts / 2400 + q.p) * 0.16;
+        if (q.y < -6) { q.y = H + 6; q.x = Math.random() * W; }
+        var a = q.o * (0.6 + 0.4 * Math.sin(ts / 1100 + q.p));
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, q.r, 0, 6.283);
+        ctx.fillStyle = 'rgba(' + RGB + ',' + Math.max(0, a).toFixed(3) + ')';
+        ctx.shadowColor = 'rgba(' + RGB + ',.55)';
+        ctx.shadowBlur = 6 * q.s;
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      raf = requestAnimationFrame(tick);
+    }
+    size();
+    raf = requestAnimationFrame(tick);
+    window.addEventListener('resize', size);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) {
+            if (!running) { running = true; raf = requestAnimationFrame(tick); }
+          } else {
+            running = false;
+            if (raf) cancelAnimationFrame(raf);
+          }
+        });
+      }, { threshold: 0.02 }).observe(hero);
+    }
+  }
+})();
+</script>
+
 </body>
 </html>
