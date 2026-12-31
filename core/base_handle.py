@@ -77,9 +77,12 @@ class BaseHandle:
                 from .ecosystem import record_enforcement
 
                 gid = (params or {}).get("group_id")
-                if gid not in (None, "") and action in (
-                    "set_group_ban", "set_group_kick", "set_group_whole_ban"
-                ):
+                enforced = (
+                    action == "set_group_kick"
+                    or (action == "set_group_ban" and int(params.get("duration", 0)) > 0)
+                    or (action == "set_group_whole_ban" and params.get("enable") is True)
+                )
+                if gid not in (None, "") and enforced:
                     record_enforcement(
                         gid,
                         {

@@ -17,7 +17,9 @@ jobs:
           python-version: "3.11"
 
       - name: Run selftest
-        run: python _selftest.py
+        run: |
+          python _selftest.py
+          python tests/test_curfew.py
 
       - name: Build packages
         run: python scripts/build_release.py
@@ -48,3 +50,5 @@ jobs:
             dist/astrbot_plugin_panshi.zip
             dist/astrbot_plugin_panshi.tar.gz
           generate_release_notes: true
+          body: |
+            按群执行独立宵禁时段。群列表短暂缺项时保留禁言记录，解禁失败后继续重试。解除禁言不会触发新的微光静默。生态面板显示每群时段、下发结果和待解禁状态。

@@ -340,10 +340,12 @@ class PanshiWebController:
             return _ok({"available": False, "text": "管理中心尚未就绪"})
         force = _query_bool("force")
         snapshot = eco.snapshot(force=force)
+        automate = getattr(self.service, "automate", None)
         return _ok({
             "available": True,
             "snapshot": snapshot,
             "signals": eco.signals_view(),
+            "curfew_status": automate.curfew_status() if automate else [],
             "text": eco.status_text(),
         })
 

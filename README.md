@@ -4,13 +4,13 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.17.1-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.17.2-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.17.1** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
+> **当前版本 v1.17.2** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
 
 
 ## ✨ 特色
@@ -438,6 +438,10 @@ python _selftest.py
 ## 📝 更新日志
 
 完整历史见 [Releases 页面](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)。
+
+### v1.17.2 — 分群宵禁和解禁重试
+
+按群执行独立宵禁时段。群列表短暂缺项时保留禁言记录，解禁失败后继续重试。解除禁言不会触发新的微光静默。生态面板显示每群时段、下发结果和待解禁状态。
 
 ### v1.17.1 — 图标与项目主页改版
 

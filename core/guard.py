@@ -65,7 +65,7 @@ class GuardHandle(BaseHandle):
                 return ban_time
             if gid not in (self._automate._banned_groups() or []):
                 return ban_time
-            curfew_time = int(self.cfg.automate.get("curfew_ban_time", 0) or 0)
+            curfew_time = int(self.cfg.for_group(gid).automate.get("curfew_ban_time", 0) or 0)
         except Exception:
             return ban_time
         if curfew_time > ban_time:

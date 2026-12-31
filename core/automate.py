@@ -8,6 +8,7 @@ import time
 from astrbot.api import logger
 
 from .base_handle import BaseHandle
+from .ecosystem import in_curfew_window
 
 
 class AutomateHandle(BaseHandle):
@@ -26,6 +27,8 @@ class AutomateHandle(BaseHandle):
         self._groups_provider = None  # 动态群列表: await provider() -> [gid]
         # 本轮「尝试禁言但结果不确定」的群（下发超时/失败，可能其实已生效）
         self._uncertain_groups: list[str] = []
+        self._curfew_lock = asyncio.Lock()
+        self._last_results: dict[str, str] = {}
 
     # ---------- 宵禁禁言群记录（持久化） ----------
     def _banned_groups(self) -> list[str]:
@@ -120,33 +123,13 @@ class AutomateHandle(BaseHandle):
             "lifted_now"  刚刚**确实**解除了全体禁言
             "lift_failed" 需要解除但下发失败（群可能仍在全体禁言中）
         """
-        if not self.cfg.automate.get("curfew_enable", False):
-            await self.stop_curfew()
-            # 修复 Issue #2：关闭宵禁时必须真正下发解禁，否则群会被永久全体禁言。
-            # 更关键的是——只有解禁**确实成功**才回报「已解除」，
-            # 否则协议端没连上/调用失败时用户会看到与事实相反的提示。
-            if self.has_pending_lift():
-                if await self._lift_all(self._uncertain_groups):
-                    self._uncertain_groups = []
-                    curfew_state = "lifted_now"
-                else:
-                    curfew_state = "lift_failed"
+        async with self._curfew_lock:
+            curfew_state = await self._sync_curfew()
+            # 关掉开关后若仍有群解禁失败，保持轮询直到解禁成功。
+            if self._needs_polling():
+                await self.start_curfew()
             else:
-                curfew_state = "off"
-        else:
-            await self.start_curfew()
-            if self._in_curfew_window():
-                banned = await self._ban_all()
-                self._enforcing = bool(banned)
-                curfew_state = "banned_now" if banned else "in_window"
-            elif self.has_pending_lift() or self._uncertain_groups:
-                if await self._lift_all(self._uncertain_groups):
-                    self._uncertain_groups = []
-                    curfew_state = "lifted_now"
-                else:
-                    curfew_state = "lift_failed"
-            else:
-                curfew_state = "waiting"
+                await self.stop_curfew()
 
         # 定时公告同步启停
         try:
@@ -159,55 +142,51 @@ class AutomateHandle(BaseHandle):
 
         return curfew_state
 
+    def _needs_polling(self) -> bool:
+        if self.has_pending_lift() or self.cfg.automate.get("curfew_enable", False):
+            return True
+        overrides = getattr(self.db, "list_group_overrides", lambda: {})()
+        return any(self._settings(gid).get("curfew_enable") for gid in overrides)
+
     async def _curfew_loop(self) -> None:
-        """每分钟检查一次是否进入/退出宵禁时段。"""
         while True:
             try:
                 await asyncio.sleep(60)
-                if not self.cfg.automate.get("curfew_enable", False):
-                    # 宵禁已被关闭但仍有群在禁言中：补一次解禁，防止永久全体禁言。
-                    # 解禁失败则保留记录，下一轮继续重试（而不是假装已完成）。
-                    if self.has_pending_lift() or self._uncertain_groups:
-                        if await self._lift_all(self._uncertain_groups):
-                            self._uncertain_groups = []
-                            logger.info("[磐石] 已补解除宵禁全体禁言")
-                        else:
-                            logger.warning("[磐石] 宵禁补解禁失败，下一轮继续重试")
-                    continue
-                in_curfew = self._in_curfew_window()
-                if in_curfew:
-                    banned = await self._ban_all()
-                    self._enforcing = bool(banned)
-                elif self.has_pending_lift() or self._uncertain_groups:
-                    if await self._lift_all(self._uncertain_groups):
-                        self._uncertain_groups = []
-                        logger.info("[磐石] 宵禁时段结束，已解除全体禁言")
-                    else:
-                        logger.warning("[磐石] 宵禁解禁失败，下一轮继续重试")
+                async with self._curfew_lock:
+                    await self._sync_curfew()
+                    if not self._needs_polling():
+                        return
             except asyncio.CancelledError:
                 raise
             except Exception as e:
                 logger.warning(f"[磐石] 宵禁循环异常: {e}")
 
-    def _in_curfew_window(self) -> bool:
-        start = str(self.cfg.automate.get("curfew_start", "23:00"))
-        end = str(self.cfg.automate.get("curfew_end", "07:00"))
-        try:
-            now = time.strftime("%H:%M")
-        except Exception:
-            return False
+    def _settings(self, group_id=None):
+        return self.cfg.for_group(group_id).automate if group_id else self.cfg.automate
 
-        if start <= end:
-            return start <= now < end
-        # 跨天，例如 23:00 - 07:00
-        return now >= start or now < end
+    def _in_curfew_window(self, group_id=None, moment=None) -> bool:
+        auto = self._settings(group_id)
+        if moment is None:
+            moment = time.strptime(time.strftime("%H:%M"), "%H:%M")
+        return bool(auto.get("curfew_enable", False)) and in_curfew_window(
+            moment, auto.get("curfew_start", "23:00"), auto.get("curfew_end", "07:00")
+        )
 
-    def _curfew_on_for(self, group_id: str) -> bool:
-        """该群视角下宵禁是否开启（面板「独立配置」可按群关掉宵禁）。"""
-        try:
-            return bool(self.cfg.for_group(group_id).automate.get("curfew_enable", False))
-        except Exception:
-            return bool(self.cfg.automate.get("curfew_enable", False))
+    def curfew_status(self) -> list[dict]:
+        banned = set(self._banned_groups())
+        pending = banned | set(self._uncertain_groups)
+        rows = []
+        for gid in sorted(set(self._enabled_groups) | pending | set(self._last_results)):
+            cfg = self._settings(gid)
+            rows.append({
+                "group": gid,
+                "enabled": bool(cfg.get("curfew_enable")),
+                "start": cfg.get("curfew_start", "23:00"),
+                "end": cfg.get("curfew_end", "07:00"),
+                "pending_lift": gid in pending and not self._in_curfew_window(gid),
+                "result": self._last_results.get(gid, "全体禁言中" if gid in banned else "尚无下发记录"),
+            })
+        return rows
 
     async def _send_whole_ban(self, group_id: str, enable: bool) -> bool:
         sender = getattr(self, "_notice_sender", None)
@@ -220,69 +199,48 @@ class AutomateHandle(BaseHandle):
             logger.warning(f"[磐石] 宵禁操作群 {group_id} 失败: {e}")
             return False
 
-    async def _ban_all(self) -> list[str]:
-        """对所有纳管群开启全体禁言，返回**下发成功**的群号列表。
+    async def _sync_curfew(self) -> str:
+        """按群对齐应有状态。当前列表只影响新增禁言，不能抹去解禁责任。"""
+        known = set(self._banned_groups())
+        uncertain = set(self._uncertain_groups)
+        previous = known | uncertain
+        visible = set(await self._current_groups()) if self._needs_polling() else set()
+        moment = time.strptime(time.strftime("%H:%M"), "%H:%M")
+        active = {gid for gid in visible | previous if self._in_curfew_window(gid, moment)}
+        to_lift = previous - active
+        failed = False
+        for gid in sorted(to_lift):
+            if await self._send_whole_ban(gid, False):
+                known.discard(gid)
+                uncertain.discard(gid)
+                self._last_results[gid] = "已解禁"
+            else:
+                self._last_results[gid] = "解禁失败，将重试"
+                failed = True
 
-        未开启宵禁的群（按群覆盖关掉宵禁）会被跳过；成功的群会写入存储，
-        这样即使插件重启，也知道哪些群需要被解除。
-        """
-        groups = await self._current_groups()
-        if not groups:
-            logger.warning("[磐石] 宵禁没有可操作的群（群列表为空）")
-            return []
-        banned = list(self._banned_groups())
-        attempted: list[str] = []
-        for gid in groups:
-            if not self._curfew_on_for(gid):
-                continue
-            if gid in banned:
-                continue
-            attempted.append(gid)
+        for gid in sorted((visible & active) - known):
             if await self._send_whole_ban(gid, True):
-                banned.append(gid)
-        # 下发失败但「可能已经禁上了」的群：不做记录，但本轮解禁时要一并处理，
-        # 否则协议端超时（请求可能已生效）会留下一个永远没人解除的全体禁言。
-        self._uncertain_groups = [g for g in attempted if g not in banned]
-        # 群已不在纳管范围时，把它从待解禁列表里摘掉（否则永远解不掉）
-        banned = [g for g in banned if g in groups]
-        self._remember_banned(banned)
-        return banned
+                known.add(gid)
+                uncertain.discard(gid)
+                self._last_results[gid] = "已开启全体禁言"
+            else:
+                uncertain.add(gid)
+                self._last_results[gid] = "禁言未确认，将重试"
 
-    async def _lift_all(self, attempted: list[str] | None = None) -> bool:
-        """解除所有「记录在案」的宵禁全体禁言。
-
-        与 ``_ban_all`` 不同，解禁**不做按群宵禁开关判断**：只要之前被宵禁
-        禁言过就必须解除，否则关掉某群宵禁后该群会被永久全体禁言。
-        解禁成功的群从记录中移除；失败的保留，供下一轮重试。
-
-        Args:
-            attempted: 本轮**尝试过**禁言的群（下发失败时记录为空，但群里可能
-                已经真的被禁言了）。解禁失败时这些群也要一并汇报，不能因为
-                「记录里没有」就告诉用户「已解除」。
-
-        Returns:
-            True 表示需要解除的群全部成功（或本来就没有需要解除的群）。
-        """
-        pending = list(self._banned_groups())
-        # 记录之外的「尝试过但没确认成功」的群，也要一并尝试解禁（幂等调用）
-        for gid in attempted or []:
-            if gid not in pending:
-                pending.append(gid)
-        if not pending:
-            self._enforcing = False
-            return True
-        still: list[str] = []
-        for gid in pending:
-            if not await self._send_whole_ban(gid, False):
-                still.append(gid)
-        self._remember_banned(still)
-        if still:
-            logger.warning(
-                f"[磐石] 仍有 {len(still)} 个群的全体禁言未解除，下一轮重试：{still}"
-            )
-            return False
-        self._enforcing = False
-        return True
+        self._uncertain_groups = sorted(uncertain)
+        if known != set(self._banned_groups()):
+            self._remember_banned(sorted(known))
+        self._enforcing = bool(known & active)
+        if failed:
+            logger.warning("[磐石] 宵禁解禁未全部成功，下一轮继续重试")
+            return "lift_failed"
+        if self._enforcing:
+            return "banned_now"
+        if to_lift:
+            return "lifted_now"
+        if active:
+            return "in_window"
+        return "waiting" if self._needs_polling() else "off"
 
     # ---------- 定时公告 ----------
     async def start_announce(self) -> None:

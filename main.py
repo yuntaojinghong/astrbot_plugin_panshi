@@ -162,6 +162,7 @@ class PanshiPlugin(Star):
             service.shop = self.shop
             # 管理中心句柄：面板「生态」页读插件状态与联动信号
             service.ecosystem = self.ecosystem
+            service.automate = self.automate
             self.web = PanshiWebController(context, service)
             # 面板保存全局配置后，让宵禁等自动化设置立即生效（不用重载插件）
             self.web.on_config_saved = self._apply_automate_sync
@@ -277,6 +278,7 @@ class PanshiPlugin(Star):
 
     async def terminate(self):
         await self.automate.stop_curfew()
+        await self.automate.stop_announce()
         self.db.save()
         logger.info("[磐石] 插件已卸载")
 
@@ -1405,6 +1407,8 @@ class PanshiPlugin(Star):
                 "\n⚠️ 已停止宵禁，但解除全体禁言下发失败（协议端可能未连接）。"
                 "\n请用 /全禁 关 手动兜底，或检查协议端连接后重试。"
             )
+        elif state == "in_window":
+            base += "\n⚠️ 已到宵禁时段，禁言尚未确认，系统会重试。"
         elif enabled and self.automate.is_enforcing():
             base += "\n🔴 当前正处于宵禁时段，已自动开启全体禁言。"
         elif enabled:
@@ -1420,7 +1424,8 @@ class PanshiPlugin(Star):
         if not enabled:
             return "🌙 宵禁：未开启\n提示：/宵禁 23:00-07:00 可设置时段并开启。"
         in_window = self.automate.is_in_curfew()
-        state = "🔴 当前正处于宵禁时段（全体禁言中）" if in_window else "🟢 当前不在宵禁时段"
+        state = "🔴 当前在全局宵禁时段内" if in_window else "🟢 当前不在全局宵禁时段"
+        state += f" · 已确认禁言 {len(self.automate._banned_groups())} 个群，独立时段见生态面板"
         return f"🌙 宵禁：已开启 · 时段 {start} ~ {end}\n{state}"
 
     # ========== 指令：面板 / 自检 / 配置向导 ==========

@@ -1348,7 +1348,16 @@ async function openEcosystem() {
         `本机插件 ${counts.total ?? 0} 个（启用 ${counts.active ?? 0}）· 其它插件 ${counts.others ?? 0} 个（启用 ${counts.others_active ?? 0}）\n` +
         `联动信号：${curfewText} · 处置后静默群 ${quietCount} 个`,
     });
-    body.replaceChildren(list, foot);
+    const groups = el("div", { class: "eco-note" });
+    for (const row of data.curfew_status || []) {
+      const hours = row.enabled ? row.start + "–" + row.end : "关闭";
+      const quiet = (sig.quiet_groups || {})[row.group];
+      const parts = ["群 " + row.group, "宵禁 " + hours, row.result];
+      if (row.pending_lift) parts.push("待解禁");
+      if (quiet) parts.push(quiet.reason || "处置后静默");
+      groups.append(el("p", { text: parts.join(" · ") }));
+    }
+    body.replaceChildren(list, foot, groups);
   } catch (e) {
     body.replaceChildren(el("p", { class: "modal-msg", text: "读取失败：" + (e.message || e) }));
   }
