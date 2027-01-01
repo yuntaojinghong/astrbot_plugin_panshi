@@ -17,7 +17,7 @@ FOLLOW_DEFAULT_KEY = "follow_default"
 PLUGIN_NAME = "astrbot_plugin_panshi"
 
 # 与 metadata.yaml 保持一致的插件版本（读取失败时的兜底值）
-FALLBACK_VERSION = "v1.17.2"
+FALLBACK_VERSION = "v1.18.0"
 
 # 按群可覆盖的配置分组（与 _conf_schema.json 的分组保持一致）
 OVERRIDABLE_GROUPS = [
@@ -270,9 +270,6 @@ class PageService:
     async def list_groups(self, force: bool = False) -> list[dict]:
         """返回群列表，并在每项上附加"是否启用/是否跟随默认"状态。"""
         raw = await self.group_cache.list_groups(force=force)
-        enabled_list = self.cfg.enable_groups
-        all_enabled = (not enabled_list) or ("all" in [g.lower() for g in enabled_list])
-
         out: list[dict] = []
         for g in raw:
             gid = str(g.get("group_id", ""))
@@ -287,9 +284,11 @@ class PageService:
                     "max_member_count": g.get("max_member_count", 0),
                     "owner_id": g.get("owner_id", ""),
                     "bot_role": g.get("bot_role", "unknown"),
-                    "enabled": all_enabled or (gid in enabled_list),
+                    "enabled": self.cfg.group_enabled(gid),
+                    "stale": bool(g.get("stale")),
+                    "accounts": g.get("accounts", []),
                     # 是否为该群保存了独立配置
-                    "has_override": bool(override),
+                    "has_override": not _follow_default(override),
                     "override_keys": sorted(override.keys()),
                 }
             )
@@ -324,7 +323,7 @@ class PageService:
 
         # 该群实际生效的值 = 全局默认 叠加 群覆盖
         effective = self.cfg.config_snapshot()
-        for gkey, gval in override.items():
+        for gkey, gval in ({} if follow else override).items():
             if gkey in (FOLLOW_DEFAULT_KEY,):
                 continue
             if isinstance(gval, dict) and isinstance(effective.get(gkey), dict):
@@ -466,8 +465,13 @@ class PageService:
             if isinstance(o, dict) and str(o.get("status")) == "pending"
         )
 
+        current = {str(g["group_id"]) for g in self.group_cache.snapshot()
+                   if g.get("group_id") and not g.get("stale")}
+        enabled = {gid for gid in current if self.cfg.group_enabled(gid)}
         return {
-            "tracked_groups": len(group_ids),
+            "tracked_groups": len(enabled),
+            "historical_groups": len(group_ids),
+            "default_groups": sum(_follow_default(self.db.get_group_override(gid)) for gid in enabled),
             "tracked_users": len(users),
             "active_users": active_users,
             "total_warnings": warn_total,

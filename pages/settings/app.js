@@ -12,6 +12,9 @@ const PLUGIN = "astrbot_plugin_panshi";
 const state = {
   schema: [],
   groups: [],
+  kind: "all",
+  modified: false,
+  saving: false,
   global: null,
   overview: null,
   meta: {},
@@ -301,12 +304,22 @@ function isFieldOverridable(groupKey, fieldKey) {
   return true;
 }
 
+async function canLeave() {
+  if (state.saving || state.selecting) return false;
+  if (!state.modified) return true;
+  return askConfirm({ title: "还有未保存的修改", message: "离开后会丢失本页修改。", confirmText: "放弃修改", danger: true });
+}
+
 async function loadAll(force = false) {
+  if (force && !await canLeave()) return;
+  if ($("#btnSync").disabled) return;
+  $("#btnSync").disabled = true;
   const btn = $("#btnReload");
   btn.disabled = true;
   btn.textContent = "加载中…";
   try {
     const data = await apiGet("bootstrap");
+    if (force) state.modified = false;
     state.schema = data.schema || [];
     state.groups = data.groups || [];
     state.global = data.global || null;
@@ -335,11 +348,12 @@ async function loadAll(force = false) {
 
     // 保持当前选择，否则默认选全局
     const keep = state.selected && state.selected.group_id;
-    await selectGroup(keep || state.meta.default_group_id || "__default__");
+    await selectGroup(keep && state.groups.some(g => g.group_id === keep) ? keep : state.meta.default_group_id || "__default__");
   } catch (e) {
     setOnline(null);
     showError(e && e.message ? e.message : String(e));
   } finally {
+    $("#btnSync").disabled = false;
     btn.disabled = false;
     btn.innerHTML = '<span class="btn-icon">⟳</span>刷新';
   }
@@ -355,15 +369,24 @@ async function loadOverview() {
 }
 
 async function refreshGroups() {
+  if (state.saving) return;
   const btn = $("#btnSync");
+  $("#btnReload").disabled = true;
   btn.disabled = true;
   btn.textContent = "同步中…";
   try {
     const res = await apiPost("groups/refresh");
-    state.groups = (res && res.groups) || [];
+    if (!Array.isArray(res?.groups)) throw new Error("群列表响应无效，保留上次结果");
+    state.groups = res.groups;
+    state.meta.group_cache_error = res.error || "";
+    if (state.selected && !state.selected.is_default) {
+      const fresh = state.groups.find(g => g.group_id === state.selected.group_id);
+      Object.assign(state.selected, fresh || {stale:true,bot_role:"unknown"});
+      renderContent();
+    }
     if (res && res.error) {
       showError(res.error);
-      toast("同步失败，已显示缓存数据", "err");
+      toast("同步未完成，请核对连接和缓存标记", "err");
     } else {
       showError("");
       toast(`已同步 ${state.groups.length} 个群`);
@@ -374,6 +397,7 @@ async function refreshGroups() {
   } catch (e) {
     toast("同步失败：" + (e.message || e), "err");
   } finally {
+    $("#btnReload").disabled = false;
     btn.disabled = false;
     btn.innerHTML = '<span class="btn-icon">⇵</span>同步';
   }
@@ -406,6 +430,8 @@ function showAvatarEnabled() {
 }
 
 async function selectGroup(groupId) {
+  if (state.saving) return;
+  if (state.modified && !await canLeave()) return;
   if (!groupId) return;
 
   // 快速连点时，先发出的请求可能后返回，把后点选的群覆盖掉——
@@ -434,10 +460,15 @@ async function selectGroup(groupId) {
         state.followDefault ? data.effective || {} : mergeOverride(data)
       );
     }
+    state.modified = false;
+    renderOverview();
     renderGroups();
     renderContent();
+    if (window.innerWidth < 920 && !state.selected.is_default)
+      $("#content").scrollIntoView?.({block:"start"});
   } catch (e) {
     if (seq !== state.selectSeq) return;
+    renderContent();
     toast("加载配置失败：" + (e.message || e), "err");
   } finally {
     if (seq === state.selectSeq) setSelectionLoading(false);
@@ -516,7 +547,9 @@ function isSameValue(a, b) {
  *  保存
  * ================================================================== */
 async function save() {
-  if (!state.selected) return;
+  if (!state.selected || state.saving || state.selecting) return;
+  state.saving = true;
+  $("#content").inert = true;
   const btn = document.querySelector(".panel-actions .btn.primary");
   if (btn) {
     btn.disabled = true;
@@ -547,6 +580,8 @@ async function save() {
       );
       toast(state.followDefault ? "已保存（跟随全局默认）" : "该群独立配置已保存");
     }
+    state.modified = false;
+    updateFlags();
     await loadOverview();
     renderGroups();
     renderContent();
@@ -556,6 +591,8 @@ async function save() {
     toast("保存失败：" + (e.message || e), "err");
     showError(e && e.message ? e.message : String(e));
   } finally {
+    state.saving = false;
+    $("#content").inert = false;
     if (btn) {
       btn.disabled = false;
       btn.textContent = "保存配置";
@@ -564,7 +601,8 @@ async function save() {
 }
 
 async function enableOverride() {
-  if (!state.selected) return;
+  if (!state.selected || state.saving) return;
+  state.saving = true;
   try {
     // 刚切换为独立配置时还没有任何差异，只需带上标记；
     // 否则等于把当前全局值原样固化成该群专属值。
@@ -575,11 +613,14 @@ async function enableOverride() {
     state.selected = data;
     state.followDefault = false;
     state.draft = deepClone(mergeOverride(data));
+    updateFlags();
     toast("已改为独立配置，可自由修改");
     renderGroups();
     renderContent();
   } catch (e) {
     toast("操作失败：" + (e.message || e), "err");
+  } finally {
+    state.saving = false;
   }
 }
 
@@ -652,7 +693,8 @@ async function resetCurrentGroup() {
     confirmText: "恢复默认",
     danger: true,
   });
-  if (!ok) return;
+  if (!ok || state.saving) return;
+  state.saving = true;
   try {
     const data = await apiPost("group/reset", {
       group_id: state.selected.group_id,
@@ -660,29 +702,48 @@ async function resetCurrentGroup() {
     state.selected = data;
     state.followDefault = !!data.follow_default;
     state.draft = deepClone(data.effective || {});
+    state.modified = false;
+    updateFlags();
     toast("已恢复跟随全局默认");
     renderGroups();
     renderContent();
   } catch (e) {
     toast("重置失败：" + (e.message || e), "err");
+  } finally {
+    state.saving = false;
   }
 }
 
 /* ==================================================================
  *  渲染 — 概览
  * ================================================================== */
+function updateFlags() {
+  const raw = state.global?.config?.basic?.enable_groups;
+  const ids = Array.isArray(raw) ? raw.map(x => String(x).trim()).filter(Boolean)
+    : String(raw || "").split(/[,，\s]+/).filter(Boolean);
+  for (const g of state.groups) {
+    if (raw != null) g.enabled = !ids.length || ids.some(x => x.toLowerCase() === "all" || x === g.group_id);
+    if (g.group_id === state.selected?.group_id) g.has_override = !state.followDefault;
+  }
+}
+function managed() {
+  return state.groups.filter(g => !g.stale && g.enabled !== false);
+}
+
 function renderOverview() {
   const box = $("#overview");
   box.innerHTML = "";
-  if (!state.overview) return;
+  const stats = state.overview || {};
+  const active = managed();
   const items = [
-    { label: "纳管群聊", value: state.overview.tracked_groups, icon: "💬", tone: "" },
-    { label: "记录用户", value: state.overview.tracked_users, icon: "👥", tone: "tone-ok" },
-    { label: "累计警告", value: state.overview.total_warnings, icon: "⚠️", tone: "tone-warn", cls: "warn" },
-    { label: "黑名单", value: state.overview.blocked_users, icon: "🚫", tone: "tone-danger", cls: "danger" },
+    { label: "已启用群聊", value: active.length, tone: "" },
+    { label: "可执行管理", value: active.filter(canManage).length, tone: "tone-ok" },
+    { label: "记录用户", value: stats.tracked_users ?? "—", icon: "👥", tone: "tone-ok" },
+    { label: "累计警告", value: stats.total_warnings ?? "—", icon: "⚠️", tone: "tone-warn", cls: "warn" },
+    { label: "黑名单", value: stats.blocked_users ?? "—", icon: "🚫", tone: "tone-danger", cls: "danger" },
   ];
   // 待人工发放的订单：有就单独占一张卡，点它直接进订单页
-  const pendingOrders = Number(state.overview.pending_orders || 0);
+  const pendingOrders = Number(stats.pending_orders || 0);
   if (pendingOrders > 0) {
     items.push({
       label: "待发放订单", value: pendingOrders, icon: "📮",
@@ -695,7 +756,7 @@ function renderOverview() {
       title: it.go ? "点开处理待发放的订单" : "",
     }, [
       el("span", { class: "stat-top" }, [
-        el("span", { class: "stat-icon", text: it.icon }),
+
         el("span", { class: "stat-label", text: it.label }),
       ]),
       el("span", {
@@ -712,7 +773,8 @@ function renderOverview() {
   // 快捷开关状态条
   const qs = $("#quickStatus");
   qs.innerHTML = "";
-  const flips = (state.overview && state.overview.quick_status) || [];
+  const flips = stats.quick_status || [];
+  if ($("#switchTotal")) $("#switchTotal").textContent = flips.length ? flips.filter(f => f.enabled ?? f.on).length + " / " + flips.length + " 已开启" : "暂无数据";
   for (const f of flips) {
     qs.appendChild(
       el("span", { class: `qs-chip ${f.on ? "on" : "off"}` }, [
@@ -727,10 +789,20 @@ function renderOverview() {
 /* ==================================================================
  *  渲染 — 群列表
  * ================================================================== */
+function canManage(g) {
+  return ["admin", "owner"].includes(g.bot_role);
+}
+
 function filteredGroups() {
   const kw = state.keyword.trim().toLowerCase();
-  if (!kw) return state.groups;
-  return state.groups.filter(
+  const rows = state.groups.filter(g => {
+    if (state.kind === "admin") return !g.stale && g.enabled !== false && canManage(g);
+    if (state.kind === "custom") return g.has_override;
+    if (state.kind === "off") return !g.enabled;
+    return true;
+  });
+  if (!kw) return rows;
+  return rows.filter(
     (g) =>
       (g.group_name || "").toLowerCase().includes(kw) ||
       String(g.group_id).includes(kw)
@@ -743,19 +815,20 @@ function renderGroups() {
   const defaultId = state.meta.default_group_id || "__default__";
   const countEl = $("#groupCount");
   if (countEl) {
-    countEl.textContent = state.groups.length
-      ? `${state.groups.length} 个群`
-      : "";
+    const matches = filteredGroups().length;
+    countEl.textContent = matches === state.groups.length ? matches + " 个群" : matches + " / " + state.groups.length;
   }
+  const stale = state.groups.filter(g => g.stale).length;
+  if ($("#groupNote")) $("#groupNote").textContent = stale
+    ? "其中 " + stale + " 个群仅有缓存，已排除在启用统计外。"
+    : "群主和管理员可执行禁言等操作。身份变更后，请点同步。";
 
   // 全局默认项
   list.appendChild(
     groupItem({
       group_id: defaultId,
       group_name: "全局默认配置",
-      sub: `作为所有群的模板${
-        state.overview ? ` · ${state.overview.tracked_groups} 个群在用` : ""
-      }`,
+      sub: managed().filter(g => !g.has_override).length + " 个启用群沿用默认",
       isDefault: true,
       active: state.selected && state.selected.group_id === defaultId,
     })
@@ -766,7 +839,7 @@ function renderGroups() {
     list.appendChild(
       el("li", {
         class: "group-empty",
-        text: state.keyword
+        text: state.keyword || state.kind !== "all"
           ? "没有匹配的群"
           : state.meta.group_cache_error
             ? "未能获取群列表，请按上方红色提示排查后点「同步」。"
@@ -778,7 +851,8 @@ function renderGroups() {
 
   for (const g of items) {
     const tags = [];
-    const rt = roleTag(g.bot_role);
+    const rt = g.stale ? { text:"仅缓存", cls:"tag-off" } : roleTag(g.bot_role);
+    if (g.accounts?.length > 1) tags.push({text: g.accounts.length + " 个账号", cls:"tag-custom"});
     if (rt) tags.push(rt);
     if (!g.enabled) tags.push({ text: "未启用", cls: "tag-off" });
     else if (g.has_override) tags.push({ text: "独立配置", cls: "tag-custom" });
@@ -843,6 +917,8 @@ function groupItem({ group_id, group_name, sub, tags = [], isDefault, active }) 
     "li",
     {
       class: "group-item" + (active ? " active" : ""),
+      tabindex: "0", role: "button", "aria-pressed": String(!!active),
+      onKeydown: e => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); e.currentTarget.click(); } },
       onClick: () => {
         state.keyword = "";
         const input = $("#search");
@@ -956,6 +1032,14 @@ function renderContent() {
   head.appendChild(actions);
   box.appendChild(head);
 
+  const selectedRow = state.groups.find(g => g.group_id === state.selected.group_id);
+  if (perGroup && (state.selected.stale || selectedRow?.stale || !selectedRow)) {
+    box.append(el("p", {class:"alert info", text:"此群不在本次在线列表中。可编辑留存的配置，同步后再确认身份。"}));
+  } else if (perGroup && selectedRow?.accounts?.length) {
+    box.append(el("p", {class:"account-row", text:selectedRow.accounts.map(a =>
+      (a.self_id || "默认账号") + " · " + (a.stale ? "仅缓存" : roleTag(a.role)?.text || "未知")).join("　/　")}));
+  }
+
   // 跟随默认提示
   if (readonly) {
     box.appendChild(
@@ -967,6 +1051,20 @@ function renderContent() {
     );
   }
 
+  const finder = el("input", {class: "search config-search", type:"search",
+    placeholder:"查找设置，例如「入群」「宵禁」「签到」", "aria-label":"查找设置"});
+  const result = el("span", {class:"find-result", "aria-live":"polite"});
+  box.append(finder, result);
+  finder.addEventListener("input", () => {
+    const word = finder.value.trim().toLowerCase();
+    wrap.replaceChildren();
+    for (const group of state.schema) {
+      const fields = !word || group.title.toLowerCase().includes(word) ? group.fields :
+        group.fields.filter(f => [f.title,f.label,f.hint,f.key,f.description].join(" ").toLowerCase().includes(word));
+      if (fields.length) wrap.append(renderGroupSection({...group,fields},readonly,perGroup,!!word));
+    }
+    result.textContent = wrap.children.length ? "" : "没找到相关设置";
+  });
   // 配置分组
   const wrap = el("div", { class: "groups" });
   for (const group of state.schema) {
@@ -975,8 +1073,8 @@ function renderContent() {
   box.appendChild(wrap);
 }
 
-function renderGroupSection(group, readonly, perGroup = false) {
-  const collapsed = !!state.collapsed[group.key];
+function renderGroupSection(group, readonly, perGroup = false, expand = false) {
+  const collapsed = !expand && !!state.collapsed[group.key];
   const section = el("section", {
     class: "config-group" + (collapsed ? " collapsed" : ""),
   });
@@ -989,7 +1087,7 @@ function renderGroupSection(group, readonly, perGroup = false) {
         renderContent();
       },
     }, [
-      el("span", { class: "group-icon", text: group.icon || "🔧" }),
+      el("span", { class: "group-icon", text: String(state.schema.findIndex(x => x.key === group.key)+1).padStart(2,"0") }),
       el("span", { class: "group-title", text: group.title }),
       el("span", { class: "group-count", text: `${group.fields.length} 项` }),
       el("span", { class: "chevron", text: "›" }),
@@ -1187,6 +1285,7 @@ function importConfig() {
       const payload = JSON.parse(await file.text());
       const res = await apiPost("import", payload);
       toast(`配置已导入（恢复 ${res && res.restored_groups ? res.restored_groups : 0} 个群的独立配置）`);
+      state.modified = false;
       await loadAll(true);
     } catch (e) {
       toast("导入失败：" + (e.message || e), "err");
@@ -1219,6 +1318,7 @@ function setValue(groupKey, fieldKey, raw) {
     else value = String(raw ?? "");
   }
   state.draft[groupKey][fieldKey] = value;
+  state.modified = true;
 }
 
 function findField(groupKey, fieldKey) {
@@ -1263,8 +1363,7 @@ function bounceButton(btn) {
  * 动态换 src 拿不到那个 token，于是被拦。
  * 内嵌成 data URI 之后浏览器根本不用请求，也就没有鉴权问题。
  */
-const BRAND_LOGO_SVG =
-  "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLno5Dnn7MiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwLWJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTQyQiIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii42IiBzdG9wLWNvbG9yPSIjMEMwRjFEIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA4MEExMiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0icC1oYWxvIiBjeD0iLjM0IiBjeT0iLjI0IiByPSIuNyI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzZFN0JGMiIgc3RvcC1vcGFjaXR5PSIuNDYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNiIgc3RvcC1jb2xvcj0iIzZFN0JGMiIgc3RvcC1vcGFjaXR5PSIuMTAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNkU3QkYyIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InAtdGFibGUiIHgxPSIuMTUiIHkxPSIwIiB4Mj0iLjg1IiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI0VERjBGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5RkE5RkYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJwLWdsb3ciIHg9Ii02MCUiIHk9Ii02MCUiIHdpZHRoPSIyMjAlIiBoZWlnaHQ9IjIyMCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIxMiIvPgogICAgPC9maWx0ZXI+CiAgICA8ZmlsdGVyIGlkPSJwLWdsb3ctcyIgeD0iLTYwJSIgeT0iLTYwJSIgd2lkdGg9IjIyMCUiIGhlaWdodD0iMjIwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjMuNSIvPgogICAgPC9maWx0ZXI+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIyNTQiIGhlaWdodD0iMjU0IiByeD0iNTYiIGZpbGw9InVybCgjcC1iZykiLz4KICA8cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMjU0IiBoZWlnaHQ9IjI1NCIgcng9IjU2IiBmaWxsPSJ1cmwoI3AtaGFsbykiLz4KICA8cG9seWdvbiBwb2ludHM9IjEyOC4wLDQwLjAgMjA0LjIsODQuMCAyMDQuMiwxNzIuMCAxMjguMCwyMTYuMCA1MS44LDE3Mi4wIDUxLjgsODQuMCIgZmlsbD0iIzZFN0JGMiIgb3BhY2l0eT0iLjU1IiBmaWx0ZXI9InVybCgjcC1nbG93KSIvPgogIDxwb2x5Z29uIHBvaW50cz0iMTI4LjAsNDAuMCAyMDQuMiw4NC4wIDE2Ny44LDEwNS4wIDEyOC4wLDgyLjAiIGZpbGw9IiNCNEJFRkYiLz4KICA8cG9seWdvbiBwb2ludHM9IjIwNC4yLDg0LjAgMjA0LjIsMTcyLjAgMTY3LjgsMTUxLjAgMTY3LjgsMTA1LjAiIGZpbGw9IiM4NzkzRjkiLz4KICA8cG9seWdvbiBwb2ludHM9IjIwNC4yLDE3Mi4wIDEyOC4wLDIxNi4wIDEyOC4wLDE3NC4wIDE2Ny44LDE1MS4wIiBmaWxsPSIjNjI2RUVBIi8+CiAgPHBvbHlnb24gcG9pbnRzPSIxMjguMCwyMTYuMCA1MS44LDE3Mi4wIDg4LjIsMTUxLjAgMTI4LjAsMTc0LjAiIGZpbGw9IiM0RTU5REMiLz4KICA8cG9seWdvbiBwb2ludHM9IjUxLjgsMTcyLjAgNTEuOCw4NC4wIDg4LjIsMTA1LjAgODguMiwxNTEuMCIgZmlsbD0iIzVFNjlFOCIvPgogIDxwb2x5Z29uIHBvaW50cz0iNTEuOCw4NC4wIDEyOC4wLDQwLjAgMTI4LjAsODIuMCA4OC4yLDEwNS4wIiBmaWxsPSIjRERFMkZGIi8+CiAgPHBvbHlnb24gcG9pbnRzPSIxMjguMCw4Mi4wIDE2Ny44LDEwNS4wIDE2Ny44LDE1MS4wIDEyOC4wLDE3NC4wIDg4LjIsMTUxLjAgODguMiwxMDUuMCIgZmlsbD0idXJsKCNwLXRhYmxlKSIvPgogIDxwb2x5Z29uIHBvaW50cz0iMTI4LjAsNDAuMCAyMDQuMiw4NC4wIDIwNC4yLDE3Mi4wIDEyOC4wLDIxNi4wIDUxLjgsMTcyLjAgNTEuOCw4NC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNFNkVBRkYiIHN0cm9rZS1vcGFjaXR5PSIuNzUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwb2x5Z29uIHBvaW50cz0iMTI4LjAsODIuMCAxNjcuOCwxMDUuMCAxNjcuOCwxNTEuMCAxMjguMCwxNzQuMCA4OC4yLDE1MS4wIDg4LjIsMTA1LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLW9wYWNpdHk9Ii4zNSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0iTTg5LjAgNzIuMCBRNzMuOSA3My45IDcyLjAgODkuMCBRNzAuMSA3My45IDU1LjAgNzIuMCBRNzAuMSA3MC4xIDcyLjAgNTUuMCBRNzMuOSA3MC4xIDg5LjAgNzIuMCBaIiBmaWxsPSIjRkZGRkZGIiBvcGFjaXR5PSIuOCIgZmlsdGVyPSJ1cmwoI3AtZ2xvdy1zKSIvPgogIDxwYXRoIGQ9Ik04OS4wIDcyLjAgUTczLjkgNzMuOSA3Mi4wIDg5LjAgUTcwLjEgNzMuOSA1NS4wIDcyLjAgUTcwLjEgNzAuMSA3Mi4wIDU1LjAgUTczLjkgNzAuMSA4OS4wIDcyLjAgWiIgZmlsbD0iI0ZGRkZGRiIgb3BhY2l0eT0iLjk1Ii8+CiAgPHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjI1NCIgaGVpZ2h0PSIyNTQiIHJ4PSI1NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utb3BhY2l0eT0iLjExIiBzdHJva2Utd2lkdGg9IjIiLz4KPC9zdmc+Cg==";
+const BRAND_LOGO_SVG = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22256%22%20height%3D%22256%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22ground%22%20x1%3D%22.22%22%20x2%3D%22.72%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%234379ed%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230e245b%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22126%22%20height%3D%22126%22%20rx%3D%2232%22%20fill%3D%22url%28%23ground%29%22%2F%3E%0A%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%22122%22%20height%3D%22122%22%20rx%3D%2230%22%20stroke%3D%22%2386bcff%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%0A%3Cg%20transform%3D%22translate%286.4%206.4%29%20scale%28.9%29%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22m64%2014%2043%2016v32q-3%2034-43%2052Q24%2096%2021%2062V30z%22%2F%3E%0A%3Cpath%20fill%3D%22%232e61d2%22%20d%3D%22m34%2040%2030-12%2030%2012v22Q93%2083%2064%2099%2035%2083%2034%2062Z%22%2F%3E%0A%3Cpath%20fill%3D%22%23a1deff%22%20d%3D%22m34%2071%2020-24%2014%2016%2010-12%2016%2020q-8%2017-30%2028Q42%2086%2034%2071%22%2F%3E%0A%3Cpath%20fill%3D%22%23123882%22%20d%3D%22m43%2082%2023-21%2019%2021-21%2018z%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff%22%20d%3D%22m27%2079%2026-38%2030%2038-29-13Z%22%2F%3E%3Ccircle%20fill%3D%22%23fff%22%20cx%3D%2280%22%20cy%3D%2244%22%20r%3D%226%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E";
 
 function loadBrandLogo() {
   const host = $("#brandLogo");
@@ -1383,6 +1482,13 @@ async function main() {
 
   $("#btnReload").addEventListener("click", () => loadAll(true));
   $("#btnSync").addEventListener("click", refreshGroups);
+  $("#filters")?.addEventListener("click", e => {
+    if (!e.target.dataset.kind) return;
+    state.kind = e.target.dataset.kind;
+    for (const b of $("#filters").children) b.setAttribute("aria-pressed", String(b === e.target));
+    renderGroups();
+  });
+
 
   // 商品 / 抽奖：两个独立视图（用户要求分开），各自带「← 返回」
   const openShopView = (which) => async () => {
@@ -1391,6 +1497,8 @@ async function main() {
       showError("商城主页脚本未加载。请刷新页面；若仍然不行，说明插件文件不完整。");
       return;
     }
+    if (!await canLeave()) return;
+    state.modified = false;
     const content = $("#content");
     // 返回 = 重新加载配置页（会把当前群/全局配置再拉一遍，状态干净）
     const back = () => loadAll(true);

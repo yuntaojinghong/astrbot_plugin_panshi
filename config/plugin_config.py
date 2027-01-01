@@ -108,7 +108,12 @@ class PluginConfig:
 
     @property
     def enable_groups(self) -> list[str]:
-        return [str(x) for x in self.get("basic", "enable_groups", []) or []]
+        raw = self.get("basic", "enable_groups", []) or []
+        if isinstance(raw, str):
+            raw = raw.replace("，", ",").replace(",", " ").split()
+        elif not isinstance(raw, (list, tuple, set)):
+            raw = [raw]
+        return [str(x).strip() for x in raw if str(x).strip()]
 
     @property
     def operation_notice(self) -> bool:
@@ -505,6 +510,7 @@ class PluginConfig:
             ValueError: 校验失败（附带具体字段名）
         """
         cleaned = self.validate_payload(payload)
+        previous = {k: dict(v) if isinstance(v, dict) else v for k, v in self.raw.items()}
 
         for gkey, gval in cleaned.items():
             target = self.raw.get(gkey)
@@ -513,7 +519,10 @@ class PluginConfig:
                 self.raw[gkey] = target
             target.update(gval)
 
-        self.save_config()
+        if not self.save_config():
+            self.raw.clear()
+            self.raw.update(previous)
+            raise ValueError("保存失败，已恢复原配置，请检查配置目录权限")
         return self.config_snapshot()
 
     def save_config(self) -> bool:
@@ -527,10 +536,10 @@ class PluginConfig:
         save = getattr(self.raw, "save_config", None)
         if callable(save):
             try:
-                save()
-                return True
+                return save() is not False
             except Exception as e:
                 logger.warning(f"[磐石] AstrBotConfig.save_config 失败: {e}")
+                return False
 
         # 路径 2：通过 context 上的配置管理器保存
         try:

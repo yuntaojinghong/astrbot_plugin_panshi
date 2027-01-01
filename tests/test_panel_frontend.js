@@ -78,7 +78,7 @@ const resp = {
     global: { config: { basic: {} } },
     meta: { default_group_id: "__default__", plugin_name: "astrbot_plugin_panshi" },
   },
-  overview: null,
+  overview: { tracked_groups: 0, tracked_users: 0 },
 };
 
 window.AstrBotPluginPage = {
@@ -110,6 +110,13 @@ window.AstrBotPluginPage = {
   const list = window.document.querySelector("#groupList");
   assert("渲染出了群列表", !!list && list.children.length >= 1,
     list ? `children=${list.children.length}` : "(无列表)");
+
+  const stats = [...window.document.querySelectorAll(".stat-value")].map(n => n.textContent);
+  assert("没有历史用户也能识别已启用群和管理权限", stats[0] === "2" && stats[1] === "1", stats);
+  assert("默认群数根据实际沿用的配置计算", list.children[0].textContent.includes("2 个启用群沿用默认"));
+  window.document.querySelector('[data-kind="admin"]').click();
+  assert("可管理筛选仅包含管理员和全局配置", list.children.length === 2);
+  window.document.querySelector('[data-kind="all"]').click();
 
   // 只看「群」条目（跳过第一条全局默认项），避免选到默认项的图标
   const groupOnly = [...(list ? list.children : [])].filter(

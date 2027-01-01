@@ -4,9 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>磐石 · 配置面板</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22#0D1022%22/%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22#C9D1FF%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22#7C88F6%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22#4550D4%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon%20points=%2216.0,5.0%2025.5,10.5%2025.5,21.5%2016.0,27.0%206.5,21.5%206.5,10.5%22%20fill=%22url(#g)%22%20stroke=%22#FFFFFF%22%20stroke-opacity=%22.7%22%20stroke-width=%221.3%22%20stroke-linejoin=%22round%22/%3E%3Cpolygon%20points=%2216.0,10.2%2021.0,13.1%2021.0,18.9%2016.0,21.8%2011.0,18.9%2011.0,13.1%22%20fill=%22#E8EBFF%22/%3E%3C/svg%3E">
+
     <link rel="stylesheet" href="./style.css" />
-  </head>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22256%22%20height%3D%22256%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22ground%22%20x1%3D%22.22%22%20x2%3D%22.72%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%234379ed%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230e245b%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22126%22%20height%3D%22126%22%20rx%3D%2232%22%20fill%3D%22url%28%23ground%29%22%2F%3E%0A%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%22122%22%20height%3D%22122%22%20rx%3D%2230%22%20stroke%3D%22%2386bcff%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%0A%3Cg%20transform%3D%22translate%286.4%206.4%29%20scale%28.9%29%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22m64%2014%2043%2016v32q-3%2034-43%2052Q24%2096%2021%2062V30z%22%2F%3E%0A%3Cpath%20fill%3D%22%232e61d2%22%20d%3D%22m34%2040%2030-12%2030%2012v22Q93%2083%2064%2099%2035%2083%2034%2062Z%22%2F%3E%0A%3Cpath%20fill%3D%22%23a1deff%22%20d%3D%22m34%2071%2020-24%2014%2016%2010-12%2016%2020q-8%2017-30%2028Q42%2086%2034%2071%22%2F%3E%0A%3Cpath%20fill%3D%22%23123882%22%20d%3D%22m43%2082%2023-21%2019%2021-21%2018z%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff%22%20d%3D%22m27%2079%2026-38%2030%2038-29-13Z%22%2F%3E%3Ccircle%20fill%3D%22%23fff%22%20cx%3D%2280%22%20cy%3D%2244%22%20r%3D%226%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+</head>
   <body>
     <div class="app">
       <!-- 顶栏 -->
@@ -18,9 +19,9 @@
           -->
           <span class="logo" id="brandLogo">磐</span>
           <div class="titles">
-            <h1>磐石 · 智能群管</h1>
+            <h1>磐石</h1>
             <p class="sub">
-              配置面板
+              群聊管理
               <span id="versionBadge" class="version-badge" hidden></span>
             </p>
           </div>
@@ -36,7 +37,7 @@
             <span id="statusText">连接中…</span>
           </button>
           <button id="btnEco" class="btn ghost" type="button" title="管理中心：本机插件与联动状态">
-            生态
+            联动中心
           </button>
           <button id="btnShop" class="btn ghost" type="button" title="增删商品">
             商品
@@ -60,7 +61,10 @@
 
       <!-- 状态概览 -->
       <section id="overview" class="cards"></section>
-      <section id="quickStatus" class="quick-status"></section>
+      <details class="switch-overview">
+        <summary>全局功能状态 <span id="switchTotal"></span></summary>
+        <section id="quickStatus" class="quick-status"></section>
+      </details>
 
       <div class="layout">
         <!-- 左侧：群列表 -->
@@ -76,14 +80,14 @@
             <span class="search-icon">⌕</span>
             <input id="search" class="search" type="text" placeholder="搜索群名或群号…" />
           </div>
+          <div id="filters" class="scope-filter" aria-label="筛选群聊">
+            <button data-kind="all" aria-pressed="true">全部</button>
+            <button data-kind="admin" aria-pressed="false">可管理</button>
+            <button data-kind="custom" aria-pressed="false">独立配置</button>
+            <button data-kind="off" aria-pressed="false">未启用</button>
+          </div>
           <ul id="groupList" class="group-list"></ul>
-          <p class="sidebar-tip">
-            群列表来自协议端（NapCat / OneBot v11）。若显示为空，请先确认 AstrBot
-            「平台」页已启用 aiocqhttp 适配器、且 NapCat 已连上，再点「同步」。
-            机器人退群后会立刻从列表移除；群名旁的徽章是机器人在本群的身份
-            （群主 / 管理员 / 普通成员）——显示「普通成员」时，禁言、撤回、踢人
-            这类操作都会失败。
-          </p>
+          <div id="groupNote" class="sidebar-tip" aria-live="polite"></div>
         </aside>
 
         <!-- 右侧：配置表单 -->

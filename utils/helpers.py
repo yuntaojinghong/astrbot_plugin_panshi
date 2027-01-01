@@ -187,7 +187,19 @@ def role_label(role: str) -> str:
 
 def _group_id(event) -> str | None:
     try:
-        gid = event.get_group_id()
-        return str(gid) if gid else None
+        gid = str(event.get_group_id() or "").strip()
+        if gid and gid != "0":
+            return gid
     except Exception:
-        return None
+        pass
+    # 部分 OneBot 通知和群消息只有原始包带群号。私聊的临时来源群不能作为目标。
+    raw = getattr(getattr(event, "message_obj", None), "raw_message", None)
+    if isinstance(raw, dict) and (
+        raw.get("message_type") == "group"
+        or str(raw.get("notice_type") or "").startswith("group_")
+        or raw.get("request_type") == "group"
+    ):
+        gid = str(raw.get("group_id") or "").strip()
+        if gid.isascii() and gid.isdigit() and gid.strip("0"):
+            return gid
+    return None

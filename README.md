@@ -1,23 +1,41 @@
-# 🪨 磐石 · 智能群管
+<img src="docs/logo.svg" width="80" height="80" alt="磐石">
+
+# 磐石 · 智能群管
 
 > 稳如磐石的 QQ 群管家 —— 听得懂人话，又不乱烧 token。
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.17.2-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.18.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.17.2** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
+> **当前版本 v1.18.0** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
 
+
+
+## v1.18.0 更新
+
+修复普通群消息被误判为通知，恢复发言统计、群防护和智能识别。按群号合并多账号群列表，分别核对机器人身份，区分启用群、管理员权限与离线缓存。新增群筛选、设置搜索和未保存提醒，修正窄屏列表与自动化范围。
+
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_panshi/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_panshi/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.18.0/astrbot_plugin_panshi.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.18.0)
+
+![磐石控制台，模拟数据](docs/panel.png)
+
+### 群聊列表如何核对
+
+- 「已启用群聊」只统计在线账号所在且允许磐石工作的群。多个账号加入同一群只计一次。没有发言记录的群也能正确显示。
+- 「可执行管理」表示其中至少有一个机器人被识别为群主或管理员。操作仍取决于协议端权限和目标身份。选中群可查看各账号角色。
+- 账号变更或刚授予管理员时点击「同步」。手动同步跳过本地身份缓存，对普通成员或未知角色尝试用群成员列表交叉验证。协议端超时可能暂时显示未知。
+- 「仅缓存」表示本轮无法确认该群在线。自动化不会据此下发新的宵禁和公告，已有的解禁任务仍会重试。窄屏下群列表位于配置表单上方。
 
 ## ✨ 特色
 
 | 特色 | 说明 |
 |---|---|
-| 🖥️ **自带配置面板** | 插件详情页点开即用。自动识别机器人所在的所有群，左侧列表切换、右侧可视化改配置，不用手动翻 JSON |
+| 🖥️ **自带配置面板** | 插件详情页点开即用。自动识别机器人所在的所有群，通过列表筛选、切换群聊并可视化编辑配置，不用手动翻 JSON |
 | 🧠 **听得懂人话** | 直接说「把刚才刷屏的禁言十分钟」即可，无需记指令。混合模式：指令秒回，自然语言交给 AI |
 | 🚦 **本地意图闸门** | v1.6.0 核心：四道零成本本地判定（上下文作证 / 效果动词 / 否定闲聊 / 额度冷却）先筛一遍，**实测拦截约 95% 的废话**，不再让闲聊白烧 token |
 | ⚡ **本地快路径** | 常见指令式表达在本地直接解析执行，零 token、毫秒级响应 |

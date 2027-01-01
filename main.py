@@ -245,16 +245,22 @@ class PanshiPlugin(Star):
             ", ".join(cleaned),
         )
 
+    def _managed_ids(self, groups):
+        return [
+            str(g["group_id"]) for g in groups
+            if g.get("group_id") and not g.get("stale")
+            and self.cfg.group_enabled(str(g["group_id"]))
+        ]
+
     async def _current_group_ids(self) -> list[str]:
         """动态获取 bot 当前所在群列表（宵禁/定时公告每轮执行前调用）。"""
         try:
             groups = await self.group_cache.list_groups(force=False)
-            ids = [str(g.get("group_id")) for g in groups if g.get("group_id")]
-            if ids:
-                self._enabled_groups = ids
+            ids = self._managed_ids(groups)
+            self._enabled_groups = ids
             return ids
         except Exception:
-            return self._enabled_groups
+            return []
 
     async def _send_group_text(self, group_id: str, text: str) -> bool:
         """向指定群发送纯文本（定时公告用），支持多账号。
@@ -262,7 +268,7 @@ class PanshiPlugin(Star):
         走 ``group_cache.call_client``：协议端半连接时 call_action 会空等
         api_timeout（默认 180s），必须套短超时，否则公告/宵禁循环会被拖死。
         """
-        clients = self.group_cache.iter_clients()
+        clients = self.group_cache.clients_for_group(group_id)
         if not clients:
             logger.warning("[磐石] 发送群消息时协议端未连接")
             return False
@@ -299,7 +305,7 @@ class PanshiPlugin(Star):
         """从适配器获取 bot 所在群列表。"""
         try:
             groups = await self.group_cache.refresh()
-            self._enabled_groups = [str(g.get("group_id")) for g in groups if g.get("group_id")]
+            self._enabled_groups = self._managed_ids(groups)
         except Exception as e:
             logger.warning(f"[磐石] 获取群列表失败: {e}")
 
@@ -380,7 +386,7 @@ class PanshiPlugin(Star):
             避免协议端不可用时提示「已解除」却什么都没发生。
         """
         try:
-            clients = self.group_cache.iter_clients()
+            clients = self.group_cache.clients_for_group(group_id, lifting=not enable)
         except Exception as e:
             logger.warning(f"[磐石] 宵禁获取协议端客户端失败: {e}")
             return False
@@ -433,16 +439,16 @@ class PanshiPlugin(Star):
         AstrBot 没有 ``on_notice`` / ``on_request`` 钩子，
         通知类事件是以普通消息事件的形式派发出来的。
         """
-        group_id = get_group_id(event)
-        if group_id and not self.cfg.group_enabled(group_id):
-            return
-
         # 0. 通知 / 申请分流。
         #    这类事件没有聊天正文，必须在这里就地处理掉，
         #    否则下面会把它当普通群消息去记上下文、跑风控，全是噪声。
         if self._raw_notice(event):
             async for result in self.on_notice(event):
                 yield result
+            return
+
+        group_id = get_group_id(event)
+        if not group_id or not self.cfg.group_enabled(group_id):
             return
 
         message_id = self._message_id(event)
@@ -734,6 +740,17 @@ class PanshiPlugin(Star):
         post_type = raw.get("post_type")
 
         group_id = get_group_id(event)
+        # 即使该群关闭管理，也要处理本机账号的成员关系变化。
+        if group_id and post_type == "notice" and raw.get("notice_type") in (
+            "group_decrease", "group_increase", "group_admin"
+        ):
+            me = str(raw.get("self_id") or self.normal.safe_self_id(event) or "")
+            if (me and str(raw.get("user_id")) == me) or raw.get("sub_type") == "kick_me":
+                if raw.get("notice_type") == "group_decrease":
+                    self.group_cache.evict(group_id, me)
+                else:
+                    self.group_cache.invalidate(roles=True)
+                return
         if group_id and not self.cfg.group_enabled(group_id):
             logger.debug(f"[磐石] 群 {group_id} 未启用，跳过通知事件 {post_type}")
             return
@@ -762,17 +779,6 @@ class PanshiPlugin(Star):
                 elif notice_type == "group_decrease":
                     user_id = str(raw.get("user_id", ""))
                     sub_type = str(raw.get("sub_type", "") or "")
-                    me = str(safe_int(self.normal.safe_self_id(event)) or "")
-                    # 机器人自己退群 / 被踢：**立刻**把它从群列表缓存里摘掉。
-                    #
-                    # 不处理的话，面板上会一直挂着一个"机器人已经不在的群"——
-                    # 缓存有效期是 60 秒，用户在这个窗口里看到的就是错的；
-                    # 而且群多时刷新一次要等很久，更容易被当成 bug。
-                    # 这里只动缓存，不碰任何配置与数据。
-                    if (me and user_id == me) or sub_type == "kick_me":
-                        self.group_cache.evict(group_id)
-                        logger.info(f"[磐石] 机器人已离开群 {group_id}（{sub_type or 'leave'}）")
-                        return
                     result = await self.welcome.on_member_decrease(event, user_id)
                     if result:
                         yield event.plain_result(result)
@@ -808,7 +814,9 @@ class PanshiPlugin(Star):
             if obj is None:
                 return {}
             raw = getattr(obj, "raw_message", None)
-            return raw if isinstance(raw, dict) else {}
+            if isinstance(raw, dict) and raw.get("post_type") in ("notice", "request"):
+                return raw
+            return {}
         except Exception:
             return {}
 

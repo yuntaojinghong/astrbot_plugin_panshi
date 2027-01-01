@@ -508,6 +508,11 @@ class Ecosystem:
         if self.quiet_link_enabled:
             curfew = self._curfew_for(None)
             overrides = self._curfew_overrides()
+            # 只有名单中的群启用时，避免微光在名单外跟随全局宵禁。
+            enabled = getattr(self.cfg, "enable_groups", []) or []
+            if enabled and not any(g.lower() == "all" for g in enabled):
+                curfew = {"enabled": False, "start": "", "end": ""}
+                overrides = {g: self._curfew_for(g) for g in enabled}
         else:
             curfew = {"enabled": False, "start": "", "end": ""}
             overrides = {}

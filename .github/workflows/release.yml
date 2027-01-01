@@ -20,6 +20,7 @@ jobs:
         run: |
           python _selftest.py
           python tests/test_curfew.py
+          python tests/test_groups.py
 
       - name: Build packages
         run: python scripts/build_release.py
@@ -51,4 +52,4 @@ jobs:
             dist/astrbot_plugin_panshi.tar.gz
           generate_release_notes: true
           body: |
-            按群执行独立宵禁时段。群列表短暂缺项时保留禁言记录，解禁失败后继续重试。解除禁言不会触发新的微光静默。生态面板显示每群时段、下发结果和待解禁状态。
+            修复普通群消息被误判为通知，恢复发言统计、群防护和智能识别。按群号合并多账号群列表，分别核对机器人身份，区分启用群、管理员权限与离线缓存。新增群筛选、设置搜索和未保存提醒，修正窄屏列表与自动化范围。 更新图标、移动端布局和项目主页，增加面板中文入口。

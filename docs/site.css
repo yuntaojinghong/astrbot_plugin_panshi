@@ -1,0 +1,80 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--key:#2655bf;--line:#dfe5eb;--muted:#556278;--tint:color-mix(in srgb,var(--key) 7%,#fff);scroll-behavior:smooth}
+body{margin:auto;width:min(1240px,94%);color:#142034;font:16px/1.7 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;background:#fff}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--key)}
+button,summary{cursor:pointer}
+button{font:inherit;border:0;background:none;color:inherit;padding:0}
+:focus-visible{outline:3px solid var(--key);outline-offset:4px}
+.skip{position:absolute;left:5%;top:-80px;padding:10px;background:white}
+.skip:focus{top:5px;z-index:10}
+header,.brand,nav,.ctas,.release,.copy,.family,footer,summary,figcaption{display:flex;align-items:center}
+header{padding:22px 10px;justify-content:space-between;gap:14px}
+.brand{font-size:22px;font-weight:750;gap:11px;letter-spacing:.02em}
+nav,footer,.family{gap:clamp(16px,3vw,38px);font-size:15px;font-weight:550}
+.github{padding:8px 19px;border-radius:22px;border:1px solid var(--line)}
+.hero{position:relative;isolation:isolate;border-radius:30px;background:#0e245b url("landscape.svg") no-repeat center right/cover;overflow:hidden;color:white;min-height:clamp(490px,44vw,550px);display:flex;align-items:center}
+.intro{padding:50px 0 56px 6.2%;width:54%}
+.release{gap:14px;font-size:14px;letter-spacing:.05em}
+.release a{font:600 13px ui-monospace,monospace;background:#ffffff1c;border:1px solid #ffffff44;border-radius:30px;padding:6px 13px}
+.hero a:hover{color:white;text-decoration:underline;text-underline-offset:4px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(42px,4.65vw,65px);line-height:1.22;letter-spacing:-.04em;margin:25px 0 21px;font-weight:750}
+.intro p{max-width:26em;line-height:1.88;color:#f6faff;font-size:clamp(15px,1.36vw,18px);text-wrap:pretty}
+.ctas{gap:28px;margin-top:34px;font-weight:600}
+.download{background:white;border-radius:30px;color:#0e245b;display:inline-flex;align-items:center;padding:13px 24px;gap:22px}
+.hero .download:hover{color:var(--key);text-decoration:none;background:#eef3ff}
+.download span{font-size:20px;line-height:1}
+.serial{position:absolute;bottom:28px;right:34px;font:11px monospace;letter-spacing:.17em;color:#fffe}
+.split{display:grid;grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);gap:7%;padding:84px 4.5%;align-items:center}
+.kicker,.read,summary span,#install a,figcaption a{color:var(--key);font-size:14px;font-weight:650}
+h2{font-size:clamp(28px,3.3vw,42px);line-height:1.32;letter-spacing:-.03em;margin:10px 0 26px}
+details{border-top:1px solid var(--line)}
+summary{list-style:none;padding:16px 0;gap:14px;font-size:17px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';margin-left:auto;font-size:23px;font-weight:400}
+details[open] summary:after{content:'−'}
+summary span{font:600 13px monospace}
+details p,#install p,li{color:var(--muted);line-height:1.9}
+details p{padding:0 0 20px 30px;font-size:15px}
+.read{display:inline-block;margin-top:18px}
+figure{border-radius:20px;background:var(--tint);padding:24px 24px 16px}
+#zoom{display:block;width:100%;cursor:zoom-in}
+#zoom img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 8px 26px #16243217}
+figcaption{justify-content:space-between;font-size:13px;margin-top:15px;color:var(--muted)}
+#install{padding:50px 6%;background:#f5f7fa;border-radius:24px}
+.copy{background:#fff;border:1px solid var(--line);padding:10px 12px 10px 22px;justify-content:space-between;gap:12px;border-radius:16px;margin:24px 0}
+code{overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}
+#copy,#close{background:var(--key);color:white;padding:9px 20px;border-radius:10px;flex-shrink:0;font-size:14px}
+ol{padding-left:1.2em;margin-bottom:0}
+li{padding-left:10px;margin-top:8px}
+.family,footer{padding:36px 4%;flex-wrap:wrap}
+.family h2{font-size:21px;margin:0 auto 0 0}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+footer a:first-child{margin-right:auto}
+dialog{padding:0;overflow:auto;border:0;border-radius:14px;width:min(94%,1220px);max-height:90dvh}
+dialog::backdrop{background:#0c1323c9}
+dialog img{display:block;width:100%;min-width:760px}
+#close{position:fixed;right:4vw;top:6vh;box-shadow:0 4px 10px #0002}
+@media (min-width:761px) and (max-width:1030px){
+.hero{background-position:73% center}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0e245b 0%,transparent 76%);z-index:-1}
+.intro{width:55%;padding-left:5%}.intro p{max-width:23em}
+.split{padding:62px 2%;gap:4%}
+}
+@media(max-width:760px){
+header{padding:16px 4px}.brand{gap:6px;font-size:18px}.brand img{width:32px;height:32px}
+nav{font-size:13px;gap:14px}.github{padding:4px 10px}nav a:first-child{display:none}
+.hero{min-height:0;border-radius:22px;display:block;background:#0e245b}
+.hero:after{content:"";display:block;height:clamp(240px,66vw,360px);background:linear-gradient(#0e245b,transparent 25%),url("landscape.svg") no-repeat 88% bottom/cover}
+.intro{padding:30px 7% 0;width:100%}
+h1{font-size:clamp(32px,8.8vw,46px);margin:20px 0 12px}
+.intro p{font-size:15px}.ctas{gap:20px;font-size:14px;margin-top:22px}.download{padding:11px 18px;gap:10px}
+.serial{bottom:16px;font-size:9px;right:16px}
+.split{display:block;padding:48px 4%}.explain{margin-bottom:26px}
+figure{padding:12px}.copy{align-items:flex-start;flex-direction:column;padding:16px}
+#install{padding:30px 6%;font-size:15px}.family{padding:28px 3%;font-size:14px;gap:20px}.family h2{width:100%}
+footer{padding:24px 3%;gap:15px}footer a:first-child{width:100%}
+}
+@media(max-width:385px){nav a:nth-child(2){display:none}.ctas{gap:12px}.intro{padding-inline:6%}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}

@@ -165,6 +165,8 @@ class AutomateHandle(BaseHandle):
         return self.cfg.for_group(group_id).automate if group_id else self.cfg.automate
 
     def _in_curfew_window(self, group_id=None, moment=None) -> bool:
+        if group_id is not None and not self.cfg.group_enabled(group_id):
+            return False
         auto = self._settings(group_id)
         if moment is None:
             moment = time.strptime(time.strftime("%H:%M"), "%H:%M")
@@ -287,8 +289,8 @@ class AutomateHandle(BaseHandle):
                 ok = 0
                 for gid in groups:
                     try:
-                        await sender(gid, content)
-                        ok += 1
+                        if self.cfg.group_enabled(gid) and await sender(gid, content):
+                            ok += 1
                     except Exception as e:
                         logger.warning(f"[磐石] 定时公告发送到群 {gid} 失败: {e}")
                 self._announce_last = now

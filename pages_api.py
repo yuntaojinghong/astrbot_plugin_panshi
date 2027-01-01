@@ -370,7 +370,7 @@ class PanshiWebController:
     async def api_groups_refresh(self):
         # 重置缓存后重新拉取
         try:
-            self.service.group_cache.invalidate()
+            self.service.group_cache.invalidate(roles=True)
         except Exception:
             pass
         groups = await self.service.list_groups(force=True)

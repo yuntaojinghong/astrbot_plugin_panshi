@@ -81,11 +81,12 @@ class GroupInfoCache:
         self._updated_at: float = 0.0
         self._last_error: str = ""
         #: 机器人在各群的身份缓存：{group_id: (role, ts)}
-        self._roles: dict[str, tuple[str, float]] = {}
-        #: 最近一次成功拉群列表用的机器人账号（查身份时要用同一个）
-        self._active_sid: str = ""
+        self._roles: dict[tuple[str, str], tuple[str, float]] = {}
+        self._sources: dict[str, dict[str, dict]] = {}
+        self._lock = asyncio.Lock()
+        self._revision = 0
+        self._verify_roles = False
 
-    # ---------- 对外接口 ----------
     @property
     def last_error(self) -> str:
         return self._last_error
@@ -94,32 +95,53 @@ class GroupInfoCache:
     def updated_at(self) -> float:
         return self._updated_at
 
-    def invalidate(self) -> None:
-        """强制下次调用时重新拉取。"""
+    def invalidate(self, *, roles=False) -> None:
         self._updated_at = 0.0
+        self._revision += 1
+        if roles:
+            self._verify_roles = True
+            self._roles.clear()
 
-    def evict(self, group_id: Any) -> bool:
-        """把某个群从缓存里摘掉（机器人退群 / 被踢时立即调用）。
-
-        为什么需要它：``get_group_list`` 返回的是"机器人所在的群"，
-        但缓存有 60 秒有效期——机器人刚退群时，面板在这个窗口里还会挂着
-        一个已经不在的群。退群通知到达时立刻摘掉，用户看到的就是实时的。
-
-        Returns:
-            是否真的摘掉了一个（没在缓存里返回 False）。
-        """
+    def evict(self, group_id: Any, self_id: str = "") -> bool:
+        """退群通知仅移除离开的机器人，同时使进行中的旧同步失效。"""
         gid = str(group_id or "").strip()
         if not gid:
             return False
-        before = len(self._groups)
-        self._groups = [
-            g for g in self._groups if str(g.get("group_id")) != gid
-        ]
-        self._roles.pop(gid, None)
-        removed = len(self._groups) != before
-        if removed:
-            logger.info(f"[磐石] 群 {gid} 已移出群列表缓存（机器人已不在该群）")
+        self.invalidate()
+        removed = False
+        for sid, rows in self._sources.items():
+            if not self_id or not sid or sid == str(self_id):
+                removed |= rows.pop(gid, None) is not None
+                self._roles.pop((sid, gid), None)
+        self._merge()
         return removed
+
+    def _merge(self):
+        # 同一群只展示一次，优先在线且权限较高的账号。保留各账号的真实身份。
+        groups = {}
+        rank = {"unknown": 0, "member": 1, "admin": 2, "owner": 3}
+        for sid, rows in self._sources.items():
+            for gid, row in rows.items():
+                groups.setdefault(gid, []).append(row)
+        merged = []
+        for rows in groups.values():
+            rows.sort(key=lambda r: (not r["stale"], rank[r["bot_role"]]), reverse=True)
+            merged.append({**rows[0], "accounts": [
+                {"self_id": r["self_id"], "role": r["bot_role"], "stale": r["stale"]}
+                for r in rows
+            ]})
+        self._groups = sorted(merged, key=lambda g: (-g["member_count"], g["group_id"]))
+
+    def clients_for_group(self, group_id, *, lifting=False):
+        clients = self.iter_clients()
+        group = next((g for g in self._groups if g["group_id"] == str(group_id)), None)
+        if not group:
+            return clients if lifting else []
+        order = [a["self_id"] for a in group["accounts"] if lifting or not a["stale"]]
+        chosen = [(sid, c) for key in order for sid, c in clients if sid == key]
+        if lifting:
+            chosen.extend(pair for pair in clients if pair[0] not in order)
+        return chosen
 
     def snapshot(self) -> list[dict]:
         """返回当前缓存（不触发网络请求）。"""
@@ -141,111 +163,148 @@ class GroupInfoCache:
                   "enabled": true
                 }
         """
-        now = time.time()
-        if not force and self._groups and (now - self._updated_at) < self.ttl:
+        return await self.refresh(force=force)
+
+    async def refresh(self, force=True) -> list[dict]:
+        """按账号同步，失败时保留带标识的快照，禁止拿旧数据执行新操作。"""
+        started = time.time()
+        async with self._lock:
+            if self._updated_at and (
+                self._updated_at >= started
+                or (not force and started - self._updated_at < self.ttl)
+            ):
+                return self.snapshot()
+            rev = self._revision
+            candidates, status = self._collect_candidates()
+            errors = []
+            if not candidates:
+                errors.append({ST_NO_ADAPTER: MSG_NO_ADAPTER, ST_EVENT_ONLY: MSG_EVENT_ONLY}
+                              .get(status["state"], MSG_NOT_CONNECTED))
+            results = await asyncio.gather(*(self._read_account(sid, c) for sid, c in candidates))
+            # 未公开连接表的适配器使用空 sid，仍然合并不同适配器的群。
+            sources = {}
+            lookups = []
+            now = time.time()
+            for (sid, client), (rows, error) in zip(candidates, results):
+                if error:
+                    errors.append(error)
+                    continue
+                account = sources.setdefault(sid, {})
+                for row in rows:
+                    gid = row["group_id"]
+                    if gid in account:
+                        continue
+                    account[gid] = row
+                    if not sid:
+                        continue
+                    cached = self._roles.get((sid, gid))
+                    if row["owner_id"] == sid:
+                        row["bot_role"] = "owner"
+                    elif cached and now - cached[1] < ROLE_TTL:
+                        row["bot_role"] = cached[0]
+                    else:
+                        lookups.append((client, row))
+            # 成员信息慢时仍要及时展示群列表，未知角色保持未知。
+            if lookups:
+                limit = asyncio.Semaphore(ROLE_CONCURRENCY)
+
+                async def fill(client, row):
+                    async with limit:
+                        role = await self._query_role(client, row["group_id"], row["self_id"])
+                    if role:
+                        row["bot_role"] = role
+                        if rev == self._revision:
+                            self._roles[(row["self_id"], row["group_id"])] = (role, now)
+
+                try:
+                    await asyncio.wait_for(asyncio.gather(*(fill(*item) for item in lookups)), 4)
+                except asyncio.TimeoutError:
+                    logger.debug("[磐石] 部分群身份查询超时，稍后重试")
+            if rev != self._revision:
+                return self.snapshot()
+            # 在线账号明确返回 [] 表示已无群。失败、离线与空列表不能混用。
+            for sid, previous in self._sources.items():
+                if sid not in sources and previous:
+                    sources[sid] = {gid: {**row, "stale": True} for gid, row in previous.items()}
+                    if not errors:
+                        errors.append("部分机器人离线，保留上次群列表供核对")
+            if not errors:
+                self._verify_roles = False
+            self._sources = sources
+            self._roles = {key: value for key, value in self._roles.items()
+                           if key[1] in sources.get(key[0], {})}
+            self._last_error = "；".join(dict.fromkeys(errors))
+            self._updated_at = time.time() if not errors else 0.0
+            self._merge()
             return self.snapshot()
-        await self.refresh()
-        return self.snapshot()
 
-    async def refresh(self) -> list[dict]:
-        """从协议端拉取最新群列表。"""
-        raw: list[dict] = []
-        error = ""
+    async def _read_account(self, sid, client):
         try:
-            raw, error = await self._fetch_group_list()
-        except Exception as e:  # pragma: no cover - 防御性
-            error = str(e) or e.__class__.__name__
-            logger.warning(f"[磐石] 拉取群列表异常: {e}")
-
-        if error:
-            self._last_error = error
-        elif raw or not self._groups:
-            self._last_error = ""
-
-        if raw:
-            groups = [self._normalize(g) for g in raw]
-            # 补齐"机器人在这个群是什么身份"。get_group_list 不返回这个字段，
-            # 只能逐群问 get_group_member_info（见 _fill_bot_roles）。
-            await self._fill_bot_roles(groups)
-            groups.sort(key=lambda g: _num(g.get("member_count")), reverse=True)
-            self._groups = groups
-            self._updated_at = time.time()
-        elif not self._groups:
-            # 首次拉取失败，保留空列表
-            self._updated_at = time.time()
-
-        return self.snapshot()
-
-    async def _fill_bot_roles(self, groups: list[dict]) -> None:
-        """补齐机器人在每个群里的身份（owner / admin / member）。
-
-        为什么要单独查：OneBot 的 ``get_group_list`` **不返回**机器人自己在群里的
-        角色——只有 ``get_group_member_info`` 才有。所以"我在这个群是不是管理员"
-        这件事，只能逐群问一次。
-
-        代价控制（群多时必须考虑）：
-        * 角色变化很慢 → 每个群的结果缓存 ``ROLE_TTL`` 秒，不必每次刷新都问；
-        * 并发上限 + 短超时 → 不会把协议端压垮，也不会把面板拖死；
-        * 查不到就保持 ``unknown``，**绝不假报身份**：面板上写「管理员」而实际
-          动不了手，比什么都不写更糟。
-        """
-        sid = self._active_sid
-        if not sid or not groups:
-            return
-        clients = self.iter_clients()
-        if not clients:
-            return
-        client = clients[0][1]
-        now = time.time()
-
-        todo: list[dict] = []
-        for g in groups:
-            cached = self._roles.get(g.get("group_id", ""))
-            if cached and now - cached[1] < ROLE_TTL:
-                g["bot_role"] = cached[0]
-                continue
+            params = {"self_id": sid} if sid else {}
+            if self._verify_roles:
+                params["no_cache"] = True
             try:
-                int(g.get("group_id", ""))
-            except (TypeError, ValueError):
-                continue
-            todo.append(g)
-        if not todo:
-            return
+                response = await asyncio.wait_for(
+                    client.call_action("get_group_list", **params), timeout=CALL_TIMEOUT)
+            except TypeError:
+                if not params.pop("no_cache", None):
+                    raise
+                response = await asyncio.wait_for(
+                    client.call_action("get_group_list", **params), timeout=CALL_TIMEOUT)
+            raw = _extract_list(response)
+            if raw is None:
+                return [], "协议端返回了无法识别的群列表"
+            rows = []
+            for group in raw:
+                row = self._normalize(group)
+                gid = row["group_id"]
+                if gid.isascii() and gid.isdigit() and gid.strip("0"):
+                    rows.append({**row, "self_id": sid, "stale": False})
+            if raw and not rows:
+                return [], "协议端没有返回有效群号"
+            return rows, ""
+        except asyncio.TimeoutError:
+            return [], "协议端查询群列表超时，请稍后同步"
+        except Exception as exc:
+            logger.warning(f"[磐石] 群列表查询失败: {exc}")
+            return [], "群列表查询失败，请检查协议端连接"
 
-        sem = asyncio.Semaphore(ROLE_CONCURRENCY)
-
-        async def one(g: dict) -> None:
-            async with sem:
-                role = await self._query_role(client, g["group_id"], sid)
-            if role:
-                g["bot_role"] = role
-                self._roles[g["group_id"]] = (role, now)
-
-        await asyncio.gather(*(one(g) for g in todo))
-
-    async def _query_role(self, client: Any, group_id: str, sid: str) -> str:
-        """问一次「机器人在某群里是什么身份」；查不到返回空串。
-
-        先试 ``no_cache=True``（避免协议端把过期的角色缓存给你——刚被提成
-        管理员却显示"普通成员"就是这么来的），协议端不认这个参数就退回默认调用。
-        """
-        for kwargs in ({"no_cache": True}, {}):
+    async def _query_role(self, client, group_id, sid):
+        reported = ""
+        for extra in ({"no_cache": True}, {}):
             try:
-                resp = await asyncio.wait_for(
-                    client.call_action(
-                        "get_group_member_info",
-                        group_id=int(group_id), user_id=int(sid), **kwargs),
-                    timeout=ROLE_TIMEOUT,
-                )
+                resp = await asyncio.wait_for(client.call_action(
+                    "get_group_member_info", self_id=sid, group_id=int(group_id),
+                    user_id=int(sid), **extra), timeout=ROLE_TIMEOUT)
             except Exception:
                 continue
-            data = resp.get("data") if isinstance(resp, dict) else None
-            data = data if isinstance(data, dict) else resp
-            if isinstance(data, dict):
-                role = str(data.get("role") or "").strip().lower()
-                if role in ("owner", "admin", "member"):
-                    return role
-        return ""
+            if not isinstance(resp, dict) or _failed(resp):
+                continue
+            data = resp.get("data", resp)
+            if not isinstance(data, dict):
+                continue
+            if str(data.get("user_id", sid)) != sid or str(data.get("group_id", group_id)) != group_id:
+                continue
+            role = str(data.get("role", "")).lower().strip()
+            if role in ("owner", "admin"):
+                return role
+            if role == "member":
+                reported = role
+                break
+        # 手动同步时按账号交叉核对。只读取本人角色，成员列表不进入缓存和面板。
+        if self._verify_roles:
+            try:
+                response = await asyncio.wait_for(client.call_action(
+                    "get_group_member_list", self_id=sid, group_id=int(group_id),
+                    no_cache=True), timeout=ROLE_TIMEOUT)
+                for member in _extract_list(response) or []:
+                    if str(member.get("user_id")) == sid:
+                        role = str(member.get("role", "")).strip().lower()
+                        if role in ("owner", "admin", "member"):
+                            return role
+            except Exception:
+                pass
+        return reported
 
     def connection_status(self) -> dict:
         """诊断当前与协议端（NapCat / OneBot v11）的连接状态。
@@ -385,65 +444,6 @@ class GroupInfoCache:
 
         return candidates, status
 
-    async def _fetch_group_list(self) -> tuple[list[dict], str]:
-        """遍历平台适配器，调用 get_group_list 拉取群列表。"""
-        platforms = self._iter_platforms()
-        if not platforms:
-            return [], MSG_NO_ADAPTER
-
-        candidates, status = self._collect_candidates()
-        if not candidates:
-            if status["state"] == ST_EVENT_ONLY:
-                return [], MSG_EVENT_ONLY
-            # NO_CLIENT / NOT_CONNECTED 都归结为「尚未建立连接」：
-            # 对用户而言含义一致（适配器在、但 NapCat 没连上/拿不到客户端）
-            return [], MSG_NOT_CONNECTED
-
-        last_err = ""
-        for sid, client in candidates:
-            try:
-                if sid:
-                    resp = await asyncio.wait_for(
-                        client.call_action("get_group_list", self_id=sid),
-                        timeout=CALL_TIMEOUT,
-                    )
-                else:
-                    resp = await asyncio.wait_for(
-                        client.call_action("get_group_list"),
-                        timeout=CALL_TIMEOUT,
-                    )
-            except asyncio.TimeoutError:
-                logger.warning(f"[磐石] 协议端 {sid or '(默认)'} 响应超时({CALL_TIMEOUT}s)")
-                last_err = (
-                    f"协议端({sid or '默认账号'})调用超时，可能未完全连上或负载过高，"
-                    "请稍后点「同步」重试"
-                )
-                continue
-            except Exception as e:
-                # ApiNotAvailable 的 str(e) 是空串，还原成可读信息
-                last_err = str(e) or e.__class__.__name__
-                logger.warning(f"[磐石] 协议端 {sid or '(默认)'} 调用失败: {last_err}")
-                continue
-
-            groups = _extract_list(resp)
-            if groups is not None:
-                # 记住是哪个账号拉到的，查"我在这个群的身份"要用同一个账号
-                self._active_sid = str(sid or "") or self._guess_self_id()
-                return groups, ""
-            last_err = last_err or "协议端返回了无法识别的数据"
-
-        if not last_err:
-            last_err = "未能从协议端获取群列表"
-        return [], last_err
-
-    def _guess_self_id(self) -> str:
-        """猜一下机器人账号：取第一个已建立 API 通道的 self_id。"""
-        try:
-            ids = self._probe().get("self_ids") or []
-        except Exception:
-            ids = []
-        return str(ids[0]) if ids else ""
-
     def _iter_platforms(self) -> list[Any]:
         """枚举所有平台实例。
 
@@ -574,26 +574,26 @@ def _has_event_client(client: Any) -> bool:
 # ======================================================================
 #  工具函数
 # ======================================================================
+def _failed(resp):
+    return resp.get("status") == "failed" or resp.get("retcode") not in (None, 0, "0")
+
+
 def _extract_list(resp: Any) -> list[dict] | None:
-    """从各种可能的返回结构里取出群列表。"""
+    """优先检查失败状态，避免把错误响应中的空 data 当作全部退群。"""
+    if isinstance(resp, dict) and not _failed(resp):
+        for key in ("data", "groups", "members", "list", "result"):
+            if isinstance(resp.get(key), (list, dict)):
+                return _extract_list(resp[key])
     if isinstance(resp, list):
-        return [x for x in resp if isinstance(x, dict)]
-    if isinstance(resp, dict):
-        # 常见包装：{"data": [...]} / {"retcode":0,"data":[...]}
-        for key in ("data", "groups", "list", "result"):
-            val = resp.get(key)
-            if isinstance(val, list):
-                return [x for x in val if isinstance(x, dict)]
-        # status/retcode 表示失败
-        if resp.get("status") == "failed" or resp.get("retcode") not in (None, 0, "0"):
-            return None
+        rows = [row for row in resp if isinstance(row, dict)]
+        return rows if rows or not resp else None
     return None
 
 
 def _num(value: Any) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
