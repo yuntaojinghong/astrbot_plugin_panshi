@@ -18,7 +18,7 @@ from astrbot.api import logger
 
 # 配置分组的展示顺序（与 _conf_schema.json 的 key 一致）
 GROUP_ORDER = ["basic", "guard", "welcome", "warning", "smart", "activity",
-               "game", "contract", "automate", "interact", "ecosystem"]
+               "game", "contract", "automate", "broadcast", "interact", "ecosystem"]
 
 #: 不显示在插件面板上的分组。目前为空。
 #:
@@ -39,6 +39,7 @@ GROUP_ICONS = {
     "contract": "📜",
     "shop": "🛒",
     "automate": "🌙",
+    "broadcast": "📡",
     "interact": "🎯",
     "ecosystem": "🧩",
 }
@@ -185,7 +186,7 @@ class PluginConfig:
 
     @property
     def game(self) -> dict:
-        """群内小游戏（猜数字 / 摇骰子 / 猜拳 / 押注 / 三公五）。"""
+        """群内小游戏（猜数字 / 摇骰子 / 猜拳 / 押注）。"""
         return self._group("game")
 
     @property
@@ -197,6 +198,10 @@ class PluginConfig:
     def shop(self) -> dict:
         """积分商城 / 抽奖 / 违规扣分配置。"""
         return self._group("shop")
+
+    @property
+    def broadcast(self) -> dict:
+        return self._group("broadcast")
 
     @property
     def automate(self) -> dict:
@@ -619,6 +624,16 @@ def _coerce(value: Any, node: dict, group: str, key: str) -> Any:
     ftype = node.get("type", "string")
     label = node.get("description", key)
 
+    if group == "broadcast" and key == "daily_time" and not re.fullmatch(
+            r"(?:[01]\d|2[0-3]):[0-5]\d", str(value)):
+        raise ValueError("每日播报时间请使用 HH:MM，例如 08:30")
+    if group == "broadcast" and key == "eew_min":
+        try:
+            threshold = float(value)
+        except (ValueError,TypeError):
+            threshold = -1
+        if not 0 <= threshold <= 9:
+            raise ValueError("预警最低震级需要在 0 到 9 之间")
     if ftype == "bool":
         if isinstance(value, bool):
             return value
@@ -657,6 +672,15 @@ def _coerce(value: Any, node: dict, group: str, key: str) -> Any:
         result = []
         for item in parts:
             text = str(item).strip()
+            if text and group == "broadcast" and key == "custom_dates":
+                from datetime import date
+                m = re.fullmatch(r"(?:(\d{4})-)?(\d\d-\d\d)\s+([^\[\]\r\n]{1,30})", text)
+                try:
+                    if not m:
+                        raise ValueError()
+                    date.fromisoformat(f"{m[1] or 2000}-{m[2]}")
+                except ValueError:
+                    raise ValueError("纪念日请用有效日期和名称，例如 06-15 建群纪念日") from None
             if text and text not in result:
                 result.append(text)
         return result

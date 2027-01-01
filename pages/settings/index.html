@@ -60,7 +60,18 @@
       <section id="connBox" class="conn-box" hidden></section>
 
       <!-- 状态概览 -->
-      <section id="overview" class="cards"></section>
+      <section class="signal" aria-label="群聊防护">
+  <div class="constellation" aria-hidden="true"><i style="--x:7%;--y:14%;--d:0.0s"></i><i style="--x:70%;--y:45%;--d:-0.65s"></i><i style="--x:35%;--y:43%;--d:-1.3s"></i><i style="--x:0%;--y:8%;--d:-1.9500000000000002s"></i><i style="--x:63%;--y:35%;--d:-2.6s"></i><i style="--x:28%;--y:29%;--d:-3.25s"></i><i style="--x:91%;--y:85%;--d:-3.9000000000000004s"></i><i style="--x:56%;--y:13%;--d:-4.55s"></i><i style="--x:21%;--y:3%;--d:-5.2s"></i><i style="--x:84%;--y:55%;--d:-5.8500000000000005s"></i><i style="--x:49%;--y:74%;--d:-6.5s"></i><i style="--x:14%;--y:60%;--d:-7.15s"></i><i style="--x:77%;--y:13%;--d:-7.800000000000001s"></i><i style="--x:42%;--y:28%;--d:-8.450000000000001s"></i><i style="--x:7%;--y:10%;--d:-9.1s"></i><i style="--x:70%;--y:54%;--d:-9.75s"></i><i style="--x:35%;--y:65%;--d:-10.4s"></i><i style="--x:0%;--y:43%;--d:-11.05s"></i><i style="--x:63%;--y:83%;--d:-11.700000000000001s"></i><i style="--x:28%;--y:90%;--d:-12.35s"></i></div>
+  <div class="signal-copy"><span>群聊防护　 /　SUMMIT</span>
+  <strong id="liveTitle">群聊权限</strong><p id="liveNote">公告先预览，确认后才发布。</p>
+  <button type="button" id="runGuide" aria-expanded="false" aria-controls="tour">试一试　↗</button></div>
+</section>
+<div id="tour" hidden><section class="walkthrough" aria-label="交互示例">
+ <div><small>离线演示　/　虚构对话</small><h2>提问和发布，差在哪？</h2>
+ <div class="paths"><button type="button" aria-pressed="true">查看公告</button><button type="button" aria-pressed="false">发布公告</button><button type="button" aria-pressed="false">讨论公告</button></div></div>
+ <div class="exchange" aria-live="polite"><p class="incoming"></p><p class="outgoing"></p><div class="reason"></div></div>
+</section></div>
+<section id="overview" class="cards"></section>
       <details class="switch-overview">
         <summary>全局功能状态 <span id="switchTotal"></span></summary>
         <section id="quickStatus" class="quick-status"></section>
@@ -104,5 +115,6 @@
 
     <script src="./shop.js"></script>
     <script type="module" src="./app.js"></script>
-  </body>
+  <script src="./scene.js"></script>
+</body>
 </html>

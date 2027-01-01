@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import html
+
 from ..utils import (
     format_duration,
     get_ats,
@@ -366,28 +369,49 @@ class NormalHandle(BaseHandle):
         )
         return "✅ 群头像已更新" if ok else f"❌ 修改群头像失败：{humanize(err)}"
 
-    async def send_notice(self, event, content: str, image_url: str | None = None) -> str:
-        if not content:
-            return "❓ 请输入公告内容。"
-        params = {
-            "group_id": self.group_id(event),
-            "content": content,
-        }
-        if image_url:
-            params["image"] = image_url
-        ok, err = await self.call_api(event, "_send_group_notice", **params)
-        if not ok:
-            # 兼容不同接口名
-            ok, err = await self.call_api(event, "send_group_notice", **params)
-        return "📢 群公告已发布" if ok else f"❌ 发布公告失败：{self.failure_text('_send_group_notice', err)}"
+    async def _publish_confirmed(self, event, content):
+        params = dict(group_id=self.group_id(event), content=content)
+        try:
+            for method in ("_send_group_notice", "send_group_notice"):
+                ok, data = await asyncio.wait_for(self.call_api(event, method, **params), 8)
+                if ok:
+                    return "📢 群公告已发布"
+                # 仅在明确不支持此接口时换用另一名称，避免超时后双发。
+                if not any(w in str(data).lower() for w in ("不支持", "unknown action", "not found", "not implemented")):
+                    break
+            return f"发布未确认，请先核对群公告。{self.failure_text(method, data)}"
+        except asyncio.TimeoutError:
+            return "发布请求超时，结果未知。请先核对群公告，系统不会自动重试。"
 
     async def get_notice(self, event) -> str:
-        ok, data = await self.call_api(event, "_get_group_notice", group_id=self.group_id(event))
-        if not ok:
-            ok, data = await self.call_api(event, "get_group_notice", group_id=self.group_id(event))
-        if not ok or not data:
-            return "❓ 获取群公告失败或暂无公告。"
-        return f"📢 当前群公告：\n{data}"
+        try:
+            for method in ("_get_group_notice", "get_group_notice"):
+                ok, data = await asyncio.wait_for(self.call_api(
+                    event, method, group_id=self.group_id(event)), 4)
+                if ok and data is not None:
+                    break
+            else:
+                return "当前无法读取群公告，请检查协议端支持和机器人权限。"
+        except asyncio.TimeoutError:
+            return "群公告读取超时，请稍后重试。"
+        if isinstance(data, dict):
+            data = data.get("data", data)
+        if isinstance(data, dict):
+            data = data.get("notices", data.get("list", [data]))
+        if data == []:
+            return "本群目前没有公告。"
+        items = []
+        for row in (data[:3] if isinstance(data, list) else []):
+            value = row
+            for _ in range(4):
+                if not isinstance(value, dict):
+                    break
+                value = value.get("message", value.get("text", value.get("content")))
+            if isinstance(value, str) and value.strip():
+                items.append(html.unescape(value.strip())[:420].replace("[CQ:", "［CQ:"))
+        if not items:
+            return "读到了公告记录，但协议端未提供可显示的文字。"
+        return "📢 本群公告（最多三条）\n" + "\n".join(f"{i}. {v}" for i, v in enumerate(items, 1))
 
     # ---------- 群成员信息 ----------
     async def member_overview(self, event) -> str:

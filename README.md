@@ -6,21 +6,46 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.18.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.19.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.18.0** · 57 条指令 · 9 个 LLM 工具 · 11 类功能 · 11 组配置
+> **当前版本 v1.19.0** · 61 条指令 · 10 个 LLM 工具 · 12 组配置
 
 
+
+## v1.19.0 更新
+
+修复询问公告误发布。公告读取使用真实协议，模型解读附原文。命令、口语和模型工具统一生成草稿，绑定账号、群、本人和 60 秒一次性确认码。上下文判断不再复用其他人的模型结果。管理中心新增忆核和树洞。
+
+[忆核 · 记忆大脑](https://github.com/yuntaojinghong/astrbot_plugin_neural_memory) 可独立安装。在相同的 AstrBot 实例中启用新版插件后，联动自动生效。
+
+在群里 @ 机器人问「你看得见群公告吗？」或发送 `/查看公告` 只读取本群公告。管理员发送 `/公告 周五八点集合` 得到预览，按回执发送「确认发布 六位码」或「取消」。请核对正文和群号。权限变化、码过期、重复消息都不会再次提交。发布超时后先检查实际群公告。
+
+### 节日、天气与地震播报
+
+| 命令 | 用途 |
+| --- | --- |
+| `/节日`、`/倒计时 春节` | 最近三个节日或指定节日的倒计时，按北京时间计算 |
+| `/天气 成都` | 中国城市当前气温、风速和未来三天预报。不填城市时用本群设置 |
+| `/地动 四川`、`/地震查询` | 最近 50 条台网记录中，按震中地名匹配最近三条 |
+| `/地震预警` | 本群预警连接与订阅状态、数据源最近发布时间 |
+
+在「群聊管理 → 选择目标群 → 独立配置 → 节日、天气与地震播报」开启需要的项目。所有自动播报默认关闭。在全局默认配置开启会影响所有跟随默认配置的群。节日与天气在同一时间合并为一条普通消息。每天按北京时间检查，错过 3 分钟不补发。自定义日期每行一项，可用 `06-15 建群纪念日` 或 `2027-10-02 同学会`。节日按[香港天文台历表](https://www.hko.gov.hk/tc/gts/time/conversion.htm)核对至 2036 年，与放假调休安排分开。
+
+天气调用 [Open-Meteo](https://open-meteo.com/en/docs) 和 GeoNames 地名数据，外部请求只携带地名、坐标及预报参数。默认免费端点仅供[非商业使用](https://open-meteo.com/en/terms)。同名地点优先采用人口较多的匹配项，请核对省份或用 `纬度,经度`。气温、风速及降水概率来自模型预报。
+
+**订阅预警须同时填写关注区域**，例如每行一个「四川」「云南」，或「全国」接收该数据源的所有匹配事件。默认震级门槛 M4.0。按震中地名筛选，无法判断你所在地的烈度。通过 [Wolfx](https://www.wolfx.jp/zh/docs/open-api) 获取中国地震台网信息，使用 WebSocket，断线重连期间回查最新报告。按群和事件去重，只转发首次匹配且发布不超过 45 秒的有效报告，后续震级和位置可能修订。网络、平台和数据源都可能延迟或漏报。**请保持官方预警渠道开启**，切勿以机器人没有消息判断安全。地震记录和地震预警都基于已发生的事件，[中国应急管理部对预警时效的说明](https://www.mem.gov.cn/xw/xwfbh/2025n05y12xwfbh/)。
+
+本版移除三公五的开桌、看牌、结算和配置，保留已有积分、签到、商城与其他小游戏。旧版若有进行中的牌局，请在升级前结束，进行中的牌局只存在于旧进程内存中。
 
 ## v1.18.0 更新
 
 修复普通群消息被误判为通知，恢复发言统计、群防护和智能识别。按群号合并多账号群列表，分别核对机器人身份，区分启用群、管理员权限与离线缓存。新增群筛选、设置搜索和未保存提醒，修正窄屏列表与自动化范围。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_panshi/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_panshi/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.18.0/astrbot_plugin_panshi.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.18.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_panshi/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_panshi/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.19.0/astrbot_plugin_panshi.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.19.0)
 
 ![磐石控制台，模拟数据](docs/panel.png)
 
@@ -158,7 +183,8 @@ git clone https://github.com/yuntaojinghong/astrbot_plugin_panshi.git
 | `/上管 /下管 @某人` | 管理员任免 | 群主 |
 | `/设精 /移精` | 引用消息设/移精华 | 管理员 |
 | `/群名 新名字` | 修改群名 | 管理员 |
-| `/公告 内容` | 发布群公告 | 管理员 |
+| `/公告 内容` | 生成公告预览，确认后发布 | 管理员 |
+| `/查看公告` | 只读本群公告 | 本群成员 |
 | `/群员` | 群成员概览 | 所有人 |
 | `/宵禁 状态` | 查看宵禁设置 | 管理员 |
 | `/宵禁 开\|关` | 开启/关闭宵禁 | 管理员 |
@@ -211,29 +237,13 @@ git clone https://github.com/yuntaojinghong/astrbot_plugin_panshi.git
 > 猜数字只在**本群正好有一局在进行中**时才会把纯数字消息当成猜——
 > 其它时候纯数字一律放行，所以不会把日常聊天里的数字吃掉。
 
-### 三公五（v1.16.0，默认关闭）
-
-机器人坐庄，2~3 名群友入座，**赢家在闲家之间通吃，机器人不抽水**。
-牌型 `豹子 > 顺子 > 对子 > 散牌`，同型比点数（QKA 算顺子，不看花色）。
-
-| 指令 | 说明 |
-|---|---|
-| `/三公五` | 我开一桌（也可直接发「三公五」） |
-| `/三公五 入座 50` | 坐下并下注，底注与单局封顶见配置 |
-| `/三公五 看牌` | **私聊**收到自己的 3 张牌并确认保留 |
-| `/三公五 不要` | 弃牌（已下注不退） |
-| `/三公五 状态` / `散桌` | 看当前桌况 / 强制收桌结算 |
-
-三重保护：**默认关闭**（`小游戏 → 启用三公五`）、**单局封顶 + 每日净亏上限**、
-手牌私聊发（群里只播报座位，不摊牌）。
-
 ### 卖身契（v1.16.0，纯娱乐）
 
 输光积分后的体面出口。**纯游戏内玩笑，不涉及任何现实约束。**
 
 | 指令 | 说明 |
 |---|---|
-| `/卖身契` | 签契约。省略主人时卖给**三公五最近赢家**，没有就卖积分最多的群友 |
+| `/卖身契` | 签契约。省略主人时卖给积分最多的群友 |
 | `/卖身契 @某人` | 指定主人 |
 | `/我的卖身契` | 查看契约与剩余时间 |
 | `/赎回 @某人` | 主人或超管提前解除 |
@@ -510,7 +520,7 @@ python _selftest.py
 > 如果你也在用其它带面板的插件，遇到类似「A 插件报 B 插件的接口未知」，
 > 基本都是这个原因：**通配路由必须带插件名前缀**。
 
-### v1.16.0 — 三公五、卖身契、扣分扣到 -100 踢群
+### v1.16.0 — 卖身契、扣分扣到 -100 踢群
 
 **先修一个 v1.15.0 的 bug**：面板「📮 订单」页整页读不出数据，报
 「Plugin bridge endpoint is invalid」。根因是插件自己的 `apiGet()` 把查询参数
@@ -518,27 +528,11 @@ python _selftest.py
 **endpoint 不能含 query**，参数必须走 `apiGet(endpoint, params)` 的第二个形参。
 已修，并加了回归用例锁住（mock 会按官方规则拒绝带 `?` 的端点）。
 
-**三公五**（`小游戏 → 启用三公五`，**默认关闭**）
-
-机器人坐庄发牌算牌，赢家在**闲家之间**通吃，机器人一分不抽。
-牌型 `豹子 > 顺子 > 对子 > 散牌`，同型比点数（QKA 算顺子）。
-
-| 指令 | 说明 |
-|---|---|
-| `/三公五` | 我开一桌 |
-| `/三公五 入座 50` | 坐下并下注（也可直接发「三公五」） |
-| `/三公五 看牌` | 私聊看自己的牌并确认保留 |
-| `/三公五 不要` | 弃牌（已下注不退） |
-| `/三公五 状态` / `散桌` | 看桌况 / 强制收桌 |
-
-红线：**默认关闭**、**单局封顶 + 每日净亏上限**双层限额、手牌私聊发（不在群里摊牌）、
-下注时立刻扣分（不在结算时扣，否则中途异常会留下一桌白送的积分）。
-
 **卖身契**（`卖身契` 配置组，默认开启）—— 纯娱乐，不涉及任何现实约束
 
 | 指令 | 说明 |
 |---|---|
-| `/卖身契 [主人]` | 签契约。省略主人时卖给**三公五最近赢家**，没有就卖积分最多的群友 |
+| `/卖身契 [主人]` | 签契约。省略主人时卖给积分最多的群友 |
 | `/我的卖身契` | 查看契约与剩余时间 |
 | `/赎回 @某人` | 主人或超管提前解除 |
 | `/卖身契榜单` | 本群生效中的契约（趣味看） |

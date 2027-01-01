@@ -614,66 +614,6 @@
           "max": 10000,
           "step": 10
         }
-      },
-      "sanguanwu_enable": {
-        "description": "启用三公五（机器人坐庄的积分牌局）",
-        "type": "bool",
-        "default": false,
-        "hint": "默认关闭。开启后发「三公五」开桌，2~3 名群友入座，机器人坐庄发牌比大小，赢家通吃。纯积分娱乐，有单局与每日亏损上限。"
-      },
-      "sanguanwu_entry": {
-        "description": "三公五底注（每人每局最少投入）",
-        "type": "int",
-        "default": 10,
-        "slider": {
-          "min": 1,
-          "max": 500,
-          "step": 1
-        }
-      },
-      "sanguanwu_max_bet": {
-        "description": "三公五单局封顶（每人每局最多投入）",
-        "type": "int",
-        "default": 200,
-        "slider": {
-          "min": 1,
-          "max": 5000,
-          "step": 10
-        },
-        "hint": "防止一局把 someone's 积分全部押进去。"
-      },
-      "sanguanwu_daily_loss": {
-        "description": "三公五每人每日净亏上限",
-        "type": "int",
-        "default": 300,
-        "slider": {
-          "min": 0,
-          "max": 10000,
-          "step": 50
-        },
-        "hint": "当天累计输到上限后就不能再入座，设 0 表示不限制。"
-      },
-      "sanguanwu_seats": {
-        "description": "三公五每局闲家人数（不含机器人庄家）",
-        "type": "int",
-        "default": 2,
-        "slider": {
-          "min": 1,
-          "max": 3,
-          "step": 1
-        },
-        "hint": "1=单挑机器人；2=三公五标准局（机器人庄 + 2 闲）；3=再加一个人。"
-      },
-      "sanguanwu_turn_seconds": {
-        "description": "三公五每步操作时限（秒）",
-        "type": "int",
-        "default": 60,
-        "slider": {
-          "min": 15,
-          "max": 300,
-          "step": 5
-        },
-        "hint": "超时自动按当前状态结算，避免一桌人挂着不退。"
       }
     },
     "hint": "群内小游戏。所有触发词都是整句精确匹配，不会抢群里的正常聊天；猜数字只在有局进行中时才吃数字。"
@@ -892,7 +832,7 @@
           "max": 100,
           "step": 5
         },
-        "hint": "默认 0：积分不够付三公五底注时就能签。"
+        "hint": "默认 0：积分不超过设定门槛时就能签。"
       },
       "contract_tribute_ratio": {
         "description": "契约期内上缴比例（千分数，1000=全额）",
@@ -940,6 +880,65 @@
         "type": "int",
         "default": 10,
         "hint": "禁言 / 踢出 / 全体禁言成功后，向微光建议保持安静的分钟数。0 表示不产生静默窗口。"
+      }
+    }
+  },
+  "broadcast": {
+    "description": "节日、天气与地震播报",
+    "type": "object",
+    "items": {
+      "festival_enabled": {
+        "description": "每天播报节日倒计时",
+        "type": "bool",
+        "default": false,
+        "hint": "按北京时间，在本群发送一条普通群消息，包含最近的三个节日。"
+      },
+      "daily_time": {
+        "description": "每日播报时间",
+        "type": "string",
+        "default": "08:00",
+        "hint": "北京时间 HH:MM。节日与天气同一时间合并发送。"
+      },
+      "custom_dates": {
+        "description": "自定义节日和纪念日",
+        "type": "list",
+        "default": [],
+        "hint": "每行一项，例如 06-15 建群纪念日 或 2027-10-02 同学会。"
+      },
+      "weather_enabled": {
+        "description": "每日天气播报",
+        "type": "bool",
+        "default": false,
+        "hint": "需要填写默认城市。使用 Open-Meteo 非商用免费服务。"
+      },
+      "weather_city": {
+        "description": "默认城市",
+        "type": "string",
+        "default": "",
+        "hint": "例如 成都。也可填写 纬度,经度。仅地名或坐标发往 Open-Meteo。"
+      },
+      "eew_enabled": {
+        "description": "转发中国地震台网预警",
+        "type": "bool",
+        "default": false,
+        "hint": "通过 Wolfx 获取，可能延迟或遗漏，请以官方预警为准。须设置关注区域，未填不推送。"
+      },
+      "eew_regions": {
+        "description": "预警关注区域",
+        "type": "list",
+        "default": [],
+        "hint": "每行一个震中地名关键词，例如 四川、云南。也可填 全国。仅按震中地名筛选，不评估本群所在地烈度。"
+      },
+      "eew_min": {
+        "description": "预警最低震级",
+        "type": "float",
+        "default": 4.0,
+        "hint": "例如 4.5。条件按震级判断，不代表当地烈度。",
+        "slider": {
+          "min": 0,
+          "max": 9,
+          "step": 0.1
+        }
       }
     }
   }

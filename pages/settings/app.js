@@ -1158,12 +1158,12 @@ function renderField(groupKey, field, readonly, perGroup = false) {
     row.appendChild(
       el("label", { class: "switch" }, [input, el("span", { class: "slider" }), text])
     );
-  } else if (field.type === "int") {
+  } else if (field.type === "int" || field.type === "float") {
     const attrs = {
       class: "input",
       type: "number",
       value: value ?? 0,
-      disabled: readonly,
+      disabled: fieldDisabled,
       step: field.slider ? field.slider.step : 1,
     };
     if (field.slider) {
@@ -1311,8 +1311,8 @@ function setValue(groupKey, fieldKey, raw) {
   let value = raw;
   if (field) {
     if (field.type === "bool") value = !!raw;
-    else if (field.type === "int") {
-      const n = parseInt(raw, 10);
+    else if (field.type === "int" || field.type === "float") {
+      const n = field.type === "float" ? Number(raw) : parseInt(raw, 10);
       value = Number.isNaN(n) ? 0 : n;
     } else if (field.type === "list") value = parseList(raw);
     else value = String(raw ?? "");

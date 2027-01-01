@@ -78,3 +78,29 @@ footer{padding:24px 3%;gap:15px}footer a:first-child{width:100%}
 }
 @media(max-width:385px){nav a:nth-child(2){display:none}.ctas{gap:12px}.intro{padding-inline:6%}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+
+.constellation{position:absolute;inset:0;overflow:hidden;pointer-events:none;transform:translateX(var(--drift,0));transition:transform .38s}
+.constellation i{position:absolute;width:3px;height:3px;top:var(--y);left:var(--x);background:#fff;border-radius:50%;box-shadow:0 0 7px 2px #86bcff;animation:glint 6s ease-in-out var(--d) infinite}
+.constellation i:nth-child(4n){width:5px;height:5px;filter:blur(1px)}
+.constellation i:nth-child(3n){width:1px;height:1px}
+@keyframes glint{0%,100%{opacity:.13;transform:translateY(7px)}45%{opacity:.98;transform:translateY(-8px)}}
+.walkthrough{display:grid;grid-template-columns:1fr 1.1fr;gap:5%;padding:clamp(18px,3vw,44px);border-radius:22px;align-items:center;color:var(--ink,#162336);background:var(--wash,var(--tint));border:1px solid color-mix(in srgb,var(--key) 18%,transparent)}
+.walkthrough small{font:600 12px/1.2 system-ui;letter-spacing:.11em;color:var(--key)}
+.walkthrough h2{font:700 clamp(19px,2vw,30px)/1.4 system-ui;margin:8px 0 18px;color:inherit}
+.paths{display:flex;gap:6px;flex-wrap:wrap}
+.paths button,.walkthrough .exchange p{font:500 14px/1.6 system-ui;border-radius:15px;padding:9px 15px;background:var(--surface,#fff);color:inherit;letter-spacing:0}
+.paths button{cursor:pointer;border:1px solid color-mix(in srgb,var(--key) 27%,transparent);border-radius:24px;padding:7px 13px}
+.paths button[aria-pressed=true],.paths button:hover{color:var(--on-key,white);background:var(--key)}
+.walkthrough .exchange{min-width:0}
+.walkthrough .exchange p{width:fit-content;max-width:95%;margin:0 0 10px;box-shadow:0 3px 12px #0d193909;border-bottom-left-radius:4px}
+.walkthrough .exchange .incoming{background:var(--key);color:var(--on-key,white);margin-left:auto;border-radius:15px 15px 4px 15px}
+.walkthrough .reason{font:400 13px/1.75 system-ui;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:850px){.walkthrough{grid-template-columns:100%;gap:19px}.paths button{font-size:13px;padding:7px 11px}}
+@media(prefers-reduced-motion:reduce){.constellation{transform:none}.constellation i{animation:none;opacity:.6}}
+
+.walkthrough{margin-top:24px}
+.hero{box-shadow:0 20px 45px -30px var(--key)}
+.intro,.serial{z-index:1}
+body{background:radial-gradient(ellipse at top right,var(--tint),transparent 52%) no-repeat center top/100% 1200px}
+.family{flex-wrap:wrap}
+.walkthrough .exchange .outgoing{border-left:3px solid var(--key)}

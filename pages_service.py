@@ -17,7 +17,7 @@ FOLLOW_DEFAULT_KEY = "follow_default"
 PLUGIN_NAME = "astrbot_plugin_panshi"
 
 # 与 metadata.yaml 保持一致的插件版本（读取失败时的兜底值）
-FALLBACK_VERSION = "v1.18.0"
+FALLBACK_VERSION = "v1.19.0"
 
 # 按群可覆盖的配置分组（与 _conf_schema.json 的分组保持一致）
 OVERRIDABLE_GROUPS = [
@@ -29,6 +29,7 @@ OVERRIDABLE_GROUPS = [
     "game",
     "contract",
     "automate",
+    "broadcast",
     "interact",
     "basic",
 ]
@@ -69,8 +70,6 @@ OVERRIDABLE_FIELDS = {
     },
     # game（小游戏）与 contract（卖身契）整组放行：里面每个字段都是
     # "这个群玩不玩、玩多大"的问题，没有插件级全局项。
-    # 三公五的每日净亏账本本来就按群记（_lost[(group_id, uid)]），
-    # 所以按群开启不同限额不会互相干扰。
 }
 
 

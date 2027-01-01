@@ -20,6 +20,7 @@ import re
 from astrbot.api import logger
 
 from ..utils import parse_amount, parse_duration, self_target
+from .notice_policy import notice_intent, uncertain
 
 # ---------- 否定判定 ----------
 #
@@ -77,7 +78,6 @@ _CARD_WORDS = ("改名", "改名片", "改昵称", "修改名片")
 _TITLE_WORDS = ("头衔", "称号")
 _SET_ADMIN_WORDS = ("设为管理员", "上管", "给.*管理员", "任命管理")
 _UNSET_ADMIN_WORDS = ("取消管理员", "下管", "撤销管理员", "撤管理")
-_NOTICE_WORDS = ("发公告", "发布公告", "群公告")
 _GROUP_NAME_WORDS = ("改群名", "修改群名", "设置群名")
 _ESSENCE_WORDS = ("设为精华", "加精", "设精", "精华")
 _CURFEW_WORDS = ("宵禁", "夜间禁言", "夜间全体禁言", "夜间模式")
@@ -252,6 +252,12 @@ class LocalIntentParser:
         if not text:
             return None
 
+        if "公告" in text:
+            parsed = notice_intent(text)
+            return parsed if parsed["action"] != "none" else None
+        if uncertain(text):
+            return None
+
         # 指代自己分两档，优先级不同（见 _parse_points）：
         #   strict —— 独立成词的「我 / 自己 / 本人」，最强信号；
         #   loose  —— 「给我加10分」这类紧凑写法，弱于 @/引用。
@@ -396,9 +402,6 @@ class LocalIntentParser:
             return {"action": "set_admin", "target": tgt} if tgt else None
 
         # 12) 公告 / 群名 / 精华
-        if any(w in text for w in _NOTICE_WORDS):
-            content = self._strip_words(text, _NOTICE_WORDS)
-            return {"action": "notice", "content": content} if content else None
         if any(w in text for w in _GROUP_NAME_WORDS):
             name = self._strip_words(text, _GROUP_NAME_WORDS)
             return {"action": "set_name", "name": name} if name else None

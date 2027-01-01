@@ -1,4 +1,4 @@
-"""卖身契：三公五输光后，把自己「卖」给赢家。
+"""卖身契：积分不足时的群内娱乐契约。
 
 **这是纯娱乐功能，不涉及任何现实约束。** 契约只是群内的一个身份标记 +
 积分分成规则，随时可解除，不构成任何现实义务。设计时特意把边界划死：
@@ -8,9 +8,7 @@
 - 主人可以随时「赎回」，奴隶不能被要求做任何现实层面的事；
 - 每天次数有限（``contract_daily_limit``），避免反复签契约刷存在感。
 
-它存在的意义是给「输光了」一个体面的出口：不是直接归零退出，
-而是换来一笔启动积分（``contract_bribe``）继续玩——这既是玩笑，
-也给三公五设了一个软性的"破产保护"，不至于让人彻底玩不下去。
+积分不足时可通过契约领取启动积分（contract_bribe），继续参与互动。
 """
 
 from __future__ import annotations
@@ -109,7 +107,7 @@ class ContractHandle(BaseHandle):
     #  签契约
     # ------------------------------------------------------------------ #
     async def sign(self, event, master_id: str = "") -> str:
-        """签卖身契。可指定主人；不指定就卖给三公五赢家 / 积分最高者。"""
+        """签卖身契。可指定主人；不指定就卖给积分最高者。"""
         gid = str(self.group_id(event))
         cfg = self._cfg(event)
         if not bool(cfg.get("contract_enable", True)):
@@ -175,20 +173,12 @@ class ContractHandle(BaseHandle):
                 f"💡 纯游戏内的玩笑，不涉及任何现实约束。发「/我的卖身契」随时查看。")
 
     def _find_master(self, gid: str, uid: str) -> tuple[str, str]:
-        """找一个主人的 QQ 号：三公五最近赢家优先，否则本群积分最高者。
+        """找一个主人的 QQ 号：本群积分最高者。
 
         只返回 QQ 号，**不返回昵称**——昵称要用 ``get_nickname`` 现查
         （它是 async 且需要 event）。第二个返回值保留为空串，仅为兼容签名。
         """
-        # 1) 三公五最近赢家
-        try:
-            sg = getattr(self, "_sanguanwu", None)
-            winner = sg.last_winner(gid) if sg else ""
-            if winner and str(winner) != uid:
-                return str(winner), ""
-        except Exception:
-            pass
-        # 2) 本群积分排行第一名（跳过自己）
+        # 本群积分排行第一名（跳过自己）
         try:
             for other, _pts in self.db.top_points(gid, limit=5):
                 if str(other) != uid:

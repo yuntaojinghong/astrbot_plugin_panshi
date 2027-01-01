@@ -41,6 +41,8 @@ PENSHI_DISPLAY = "磐石 · 智能群管"
 COMPANIONS: dict[str, str] = {
     "astrbot_plugin_proactive_care": "微光 · 主动关怀",
     "astrbot_plugin_self_evolve": "自进化",
+    "astrbot_plugin_neural_memory": "忆核 · 记忆大脑",
+    "astrbot_plugin_anon_shudong": "匿名树洞",
 }
 
 #: 会触发「静默窗口」的群管动作 -> 人话标签
@@ -53,7 +55,7 @@ _ENFORCE_LABELS = {
 #: 「在问插件生态」时命中的词
 ECOSYSTEM_WORDS = (
     "插件状态", "插件生态", "插件列表", "管理中心", "生态", "联动",
-    "微光", "自进化", "哪些插件", "装了什么插件", "装的有哪些插件", "什么插件",
+    "微光", "自进化", "忆核", "树洞", "哪些插件", "装了什么插件", "装的有哪些插件", "什么插件",
 )
 
 #: 疑问 / 征询 / 抱怨「没生效」的语气词（与 intent_gate 里同一思路，独立保留）
@@ -659,6 +661,10 @@ class Ecosystem:
                     aliases |= {"微光", "主动关怀", "proactive", "proactive_care"}
                 elif comp["name"] == "astrbot_plugin_self_evolve":
                     aliases |= {"自进化", "self_evolve", "evolve"}
+                elif comp["name"] == "astrbot_plugin_neural_memory":
+                    aliases |= {"忆核", "记忆大脑", "neural_memory"}
+                elif comp["name"] == "astrbot_plugin_anon_shudong":
+                    aliases |= {"树洞", "匿名树洞", "shudong"}
                 if any(a and (a in key or key in a) for a in aliases):
                     targets.append(comp)
             for other in snap["others"]:

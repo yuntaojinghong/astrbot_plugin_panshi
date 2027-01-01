@@ -21,6 +21,8 @@ jobs:
           python _selftest.py
           python tests/test_curfew.py
           python tests/test_groups.py
+          python tests/test_notice.py
+          python tests/test_broadcast.py
 
       - name: Build packages
         run: python scripts/build_release.py
@@ -52,4 +54,4 @@ jobs:
             dist/astrbot_plugin_panshi.tar.gz
           generate_release_notes: true
           body: |
-            修复普通群消息被误判为通知，恢复发言统计、群防护和智能识别。按群号合并多账号群列表，分别核对机器人身份，区分启用群、管理员权限与离线缓存。新增群筛选、设置搜索和未保存提醒，修正窄屏列表与自动化范围。 更新图标、移动端布局和项目主页，增加面板中文入口。
+            新增节日倒计时、天气预报、地动查询与分群订阅地震预警，移除三公五玩法。修复询问公告误发布。公告读取使用真实协议，模型解读附原文。命令、口语和模型工具统一生成草稿，绑定账号、群、本人和 60 秒一次性确认码。上下文判断不再复用其他人的模型结果。管理中心新增忆核和树洞。

@@ -20,6 +20,8 @@ jobs:
           python _selftest.py
           python tests/test_curfew.py
           python tests/test_groups.py
+          python tests/test_notice.py
+          python tests/test_broadcast.py
 
       # 版本号要三处一致：metadata.yaml（面板实际显示的那个）、
       # pages_service 的兜底值、以及 tag。之前没有这条检查，

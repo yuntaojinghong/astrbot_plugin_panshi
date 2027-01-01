@@ -12,6 +12,7 @@ import re
 
 from astrbot.api import logger
 
+from .notice_policy import NoticeDrafts, uncertain
 from ..utils import get_ats, parse_duration
 
 
@@ -71,6 +72,7 @@ class IntentExecutor:
         self.db = storage
         self.ctx = context
         self.normal = normal
+        self.drafts = NoticeDrafts()
         self.warning = warning
         # AutomateHandle（可选）：set_curfew 需要它即时启停宵禁任务
         self.automate = automate
@@ -83,6 +85,14 @@ class IntentExecutor:
     async def execute(self, event, intent: dict) -> str | None:
         action = intent.get("action", "none")
         if action == "none":
+            return None
+
+        if action == "read_notice":
+            return await self.normal.get_notice(event)
+        if action == "notice":
+            return self.drafts.preview(event, intent.get("content"))
+        text = getattr(event, "message_str", "")
+        if "公告" in text or (uncertain(text) and action != "query_warn"):
             return None
 
         # 解析目标
@@ -240,8 +250,6 @@ class IntentExecutor:
             return await self.normal.set_admin(event, target, enable=True)
         if action == "unset_admin":
             return await self.normal.set_admin(event, target, enable=False)
-        if action == "notice":
-            return await self.normal.send_notice(event, str(intent.get("content", "")))
         if action == "set_name":
             return await self.normal.set_group_name(event, str(intent.get("name", "")))
         if action == "essence":
