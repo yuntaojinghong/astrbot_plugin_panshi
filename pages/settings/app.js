@@ -1054,16 +1054,28 @@ function renderContent() {
   const finder = el("input", {class: "search config-search", type:"search",
     placeholder:"查找设置，例如「入群」「宵禁」「签到」", "aria-label":"查找设置"});
   const result = el("span", {class:"find-result", "aria-live":"polite"});
-  box.append(finder, result);
+  const shortcuts = el("div", {class:"config-quick"});
+  const search = word => {
+    finder.value = word;
+    finder.dispatchEvent(new Event("input"));
+    if(window.innerWidth < 920)finder.scrollIntoView?.({block:"center"});
+  };
+  for (const [text,word] of [["防重复回复","重复回复"],["节日与天气","节日、天气"],["防刷屏","刷屏"],["全部",""]]) {
+    shortcuts.append(el("button",{class:"btn",text,onClick:()=>search(word)}));
+  }
+  if (perGroup) shortcuts.prepend(el("button",{class:"btn",text:"编辑全局设置",
+    onClick:()=>selectGroup(state.meta.default_group_id||"__default__")}));
+  box.append(finder, shortcuts, result);
   finder.addEventListener("input", () => {
     const word = finder.value.trim().toLowerCase();
     wrap.replaceChildren();
     for (const group of state.schema) {
-      const fields = !word || group.title.toLowerCase().includes(word) ? group.fields :
+      const fields = !word || group.key===word || group.title.toLowerCase().includes(word) ? group.fields :
         group.fields.filter(f => [f.title,f.label,f.hint,f.key,f.description].join(" ").toLowerCase().includes(word));
       if (fields.length) wrap.append(renderGroupSection({...group,fields},readonly,perGroup,!!word));
     }
-    result.textContent = wrap.children.length ? "" : "没找到相关设置";
+    result.textContent = !wrap.children.length ? "没找到相关设置" : word ?
+      "匹配 "+wrap.querySelectorAll(".field").length+" 项" : "";
   });
   // 配置分组
   const wrap = el("div", { class: "groups" });
@@ -1083,6 +1095,11 @@ function renderGroupSection(group, readonly, perGroup = false, expand = false) {
     el("button", {
       class: "group-head",
       onClick: () => {
+        if (expand) {
+          section.classList.toggle("collapsed");
+          section.querySelector(".group-body").hidden=section.classList.contains("collapsed");
+          return;
+        }
         state.collapsed[group.key] = !state.collapsed[group.key];
         renderContent();
       },
@@ -1113,6 +1130,7 @@ function renderGroupSection(group, readonly, perGroup = false, expand = false) {
 function renderField(groupKey, field, readonly, perGroup = false) {
   const row = el("div", { class: `field field-${field.type}` });
 
+  row.dataset.key = groupKey+"."+field.key;
   // 按群视图下，不能按群覆盖的字段必须是只读的。
   // 否则用户在面板上改了、后端静默丢弃，看起来像保存成功其实没生效。
   // 全局视图（perGroup=false）里这些字段当然可以正常编辑。
@@ -1189,13 +1207,13 @@ function renderField(groupKey, field, readonly, perGroup = false) {
       class: "input textarea",
       rows: 3,
       disabled: fieldDisabled,
-      placeholder: "每行一项，或用逗号分隔",
+      placeholder: field.key==="welcome_templates"?"每行一条欢迎语":"每行一项，或用逗号分隔",
     });
     input.value = list.join("\n");
     const tail = el("span", { class: "field-tail", text: `共 ${list.length} 项` });
     input.addEventListener("input", () => {
       setValue(groupKey, field.key, input.value);
-      const n = parseList(input.value).length;
+      const n = parseList(input.value,field.key).length;
       tail.textContent = `共 ${n} 项`;
     });
     row.appendChild(input);
@@ -1314,7 +1332,7 @@ function setValue(groupKey, fieldKey, raw) {
     else if (field.type === "int" || field.type === "float") {
       const n = field.type === "float" ? Number(raw) : parseInt(raw, 10);
       value = Number.isNaN(n) ? 0 : n;
-    } else if (field.type === "list") value = parseList(raw);
+    } else if (field.type === "list") value = parseList(raw,fieldKey);
     else value = String(raw ?? "");
   }
   state.draft[groupKey][fieldKey] = value;
@@ -1326,10 +1344,10 @@ function findField(groupKey, fieldKey) {
   return group ? group.fields.find((f) => f.key === fieldKey) : null;
 }
 
-function parseList(text) {
+function parseList(text,key) {
   if (Array.isArray(text)) return text.map((x) => String(x).trim()).filter(Boolean);
   return String(text || "")
-    .split(/[\n,，;；]+/)
+    .split(key==="welcome_templates" ? /\r?\n/ : /[\n,，;；]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 }

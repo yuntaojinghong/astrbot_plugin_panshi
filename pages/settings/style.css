@@ -2004,3 +2004,7 @@ html[data-theme="dark"] {
 
 @media(max-width:470px){.topbar-right{gap:4px;flex-wrap:wrap}.topbar-right button{font-size:12px;padding-inline:7px}}
 .walkthrough .exchange .outgoing{border-left:3px solid var(--key)}
+
+.config-quick{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
+.config-quick .btn{font-size:12px;min-height:32px;padding:5px 10px;border:1px solid var(--edge);border-radius:20px;color:var(--key);background:var(--wash)}
+.config-quick .btn:hover{border-color:currentColor}

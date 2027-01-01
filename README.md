@@ -6,15 +6,19 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.2%2B-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.19.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
+[![Version](https://img.shields.io/badge/version-v1.20.0-green.svg)](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases)
 
 一个为 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 打造的 QQ 群管理插件，基于 NapCat / OneBot v11（`aiocqhttp`）协议。
 
 **🌐 项目主页：** https://yuntaojinghong.github.io/astrbot_plugin_panshi/
 
-> **当前版本 v1.19.0** · 61 条指令 · 10 个 LLM 工具 · 12 组配置
+> **当前版本 v1.20.0** · 61 条指令 · 10 个 LLM 工具 · 12 组配置
 
 
+
+## v1.20.0 更新
+
+群聊默认启用「防重复回复」。普通对话使用正常回复通道，保留明确的转发和媒体请求。本次工具已经向当前群发出正文时，跳过纯文字回执或同文复读。可在全局或独立群设置中调整。新增播报和防刷屏快捷入口，群内可直接切到全局设置。
 
 ## v1.19.0 更新
 
@@ -45,7 +49,7 @@
 
 修复普通群消息被误判为通知，恢复发言统计、群防护和智能识别。按群号合并多账号群列表，分别核对机器人身份，区分启用群、管理员权限与离线缓存。新增群筛选、设置搜索和未保存提醒，修正窄屏列表与自动化范围。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_panshi/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_panshi/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.19.0/astrbot_plugin_panshi.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.19.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_panshi/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_panshi/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.20.0/astrbot_plugin_panshi.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.20.0)
 
 ![磐石控制台，模拟数据](docs/panel.png)
 
@@ -162,8 +166,7 @@ git clone https://github.com/yuntaojinghong/astrbot_plugin_panshi.git
 
 ### 安装后配置
 
-前往**插件详情页 → Pages → settings** 打开配置面板（推荐），
-或在插件配置页直接编辑十一组配置项，发送 `/群管帮助` 查看完整指令。
+打开**插件详情页 → Pages → settings**，选择全局默认配置或某个群。可搜索 12 组共 115 项设置，商品和抽奖可在顶部单独管理。发送 `/群管帮助` 查看完整指令。
 
 
 ## ⌨️ 指令一览

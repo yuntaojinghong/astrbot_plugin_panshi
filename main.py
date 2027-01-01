@@ -17,6 +17,7 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
 
 from .core.broadcast import Broadcast
+from .core.reply_guard import prepare, suppress_receipt
 from .core.notice_policy import notice_intent, uncertain, clean
 from .config import PluginConfig
 from .core import (
@@ -65,10 +66,14 @@ except Exception:  # pragma: no cover
 class PanshiPlugin(Star):
     """磐石群管插件。"""
 
+    @property
+    def _super_admins(self):
+        # 权限变更必须在下一条消息生效，包括从面板移除管理员。
+        return self.cfg.super_admins
+
     def __init__(self, context: Context, config: dict | None = None):
         super().__init__(context)
-        self.cfg = PluginConfig(config or {}, context)
-        self._super_admins = self.cfg.super_admins
+        self.cfg = PluginConfig(config if config is not None else {}, context)
 
         # 数据目录：AstrBot 的 data 目录下
         data_dir = self._resolve_data_dir()
@@ -417,6 +422,13 @@ class PanshiPlugin(Star):
         同一个请求只注入一次（工具调用会反复触发本钩子，按标记跳过）。
         """
         try:
+            gid = get_group_id(event)
+            if (gid and self.cfg.group_enabled(gid)
+                    and self.cfg.for_group(gid).smart.get("reply_guard", True)):
+                prepare(event, req)
+        except Exception as e:
+            logger.debug(f"[磐石] 当前宿主不支持群聊防重：{type(e).__name__}")
+        try:
             if not self.ecosystem.inject_enabled or req is None:
                 return
             block = self.ecosystem.summary_text(get_group_id(event) or None)
@@ -428,6 +440,11 @@ class PanshiPlugin(Star):
             req.system_prompt = f"{current}\n\n{block}".strip() if current else block
         except Exception as e:
             logger.warning(f"[磐石] 注入插件生态摘要失败（不影响正常对话）: {e}")
+
+    @filter.on_decorating_result()
+    async def guard_receipts(self, event: AstrMessageEvent):
+        if suppress_receipt(event):
+            logger.debug("[磐石] 本轮已在当前群发出正文，跳过多余回执")
 
     # ========== 群消息总入口（事件监听，优先级低于指令） ==========
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)

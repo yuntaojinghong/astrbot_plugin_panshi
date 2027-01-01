@@ -83,6 +83,7 @@ class _Filter:
     platform_adapter_type = _d
     llm_tool = _d
     on_llm_request = _d
+    on_decorating_result = _d
     on_astrbot_loaded = _d
     permission_type = _d
 

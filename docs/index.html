@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="release" content="v1.19.0">
+<meta name="release" content="v1.20.0">
 <title>磐石 · 智能群管 | AstrBot 插件</title>
 <meta name="description" content="问公告就读取，发公告先请你核对。按群查看权限，管理多个 QQ 账号的防护和宵禁。">
 <meta property="og:title" content="磐石 · 智能群管">
@@ -24,10 +24,10 @@
 <main>
   <section class="hero"><div class="constellation" aria-hidden="true"><i style="--x:7%;--y:14%;--d:0.0s"></i><i style="--x:70%;--y:45%;--d:-0.65s"></i><i style="--x:35%;--y:43%;--d:-1.3s"></i><i style="--x:0%;--y:8%;--d:-1.9500000000000002s"></i><i style="--x:63%;--y:35%;--d:-2.6s"></i><i style="--x:28%;--y:29%;--d:-3.25s"></i><i style="--x:91%;--y:85%;--d:-3.9000000000000004s"></i><i style="--x:56%;--y:13%;--d:-4.55s"></i><i style="--x:21%;--y:3%;--d:-5.2s"></i><i style="--x:84%;--y:55%;--d:-5.8500000000000005s"></i><i style="--x:49%;--y:74%;--d:-6.5s"></i><i style="--x:14%;--y:60%;--d:-7.15s"></i><i style="--x:77%;--y:13%;--d:-7.800000000000001s"></i><i style="--x:42%;--y:28%;--d:-8.450000000000001s"></i><i style="--x:7%;--y:10%;--d:-9.1s"></i><i style="--x:70%;--y:54%;--d:-9.75s"></i><i style="--x:35%;--y:65%;--d:-10.4s"></i><i style="--x:0%;--y:43%;--d:-11.05s"></i><i style="--x:63%;--y:83%;--d:-11.700000000000001s"></i><i style="--x:28%;--y:90%;--d:-12.35s"></i></div>
     <div class="intro">
-      <div class="release"><a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.19.0">v1.19.0</a> AstrBot　/　智能群管</div>
+      <div class="release"><a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.20.0">v1.20.0</a> AstrBot　/　智能群管</div>
       <h1>先听懂，<br>再动手。</h1>
       <p>问公告就读取，发公告先请你核对。按群查看权限，管理多个 QQ 账号的防护和宵禁。</p>
-      <div class="ctas"><a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.19.0/astrbot_plugin_panshi.zip" class="download">下载插件 <span>↓</span></a><a href="#install">安装步骤　↘</a></div>
+      <div class="ctas"><a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.20.0/astrbot_plugin_panshi.zip" class="download">下载插件 <span>↓</span></a><a href="#install">安装步骤　↘</a></div>
     </div>
     <span class="serial">02　/　GROUP MANAGEMENT</span>
   </section>
@@ -44,6 +44,7 @@
 <details name="feature"><summary><span>02</span><b>能看到群，也要看管理权限</b></summary><p>筛出群主和管理员，再查看每个群的独立配置。普通成员仍可记录消息，但无法进行禁言等操作。</p></details>
 <details name="feature"><summary><span>03</span><b>各群按自己的时间休息</b></summary><p>单独设置跨夜时段，关闭或到点后自动解禁。解禁失败会重试，联动中心可核对下发结果。</p></details>
       <details name="feature"><summary><span>04</span><b>节日、天气与地震播报</b></summary><p>输入 /节日 春节、/天气 成都 或 /地动 四川 查询。在设置里按群订阅早报和预警。预警通过 Wolfx 转发，可能延迟或遗漏，以官方渠道为准。</p></details>
+      <details name="feature"><summary><span>05</span><b>让日常群聊只回复一次</b></summary><p>群聊默认启用「防重复回复」。普通对话使用正常回复通道，保留明确的转发和媒体请求。本次工具已经向当前群发出正文时，跳过纯文字回执或同文复读。可在全局或独立群设置中调整。新增播报和防刷屏快捷入口，群内可直接切到全局设置。</p></details>
       <a class="read" href="guide.html">阅读完整指南　→</a>
     </div>
     <figure>
@@ -54,10 +55,10 @@
   <section id="install">
     <div class="kicker">开始使用</div>
     <h2>安装磐石</h2>
-    <p>在 AstrBot 插件管理中选择从链接安装，粘贴下方仓库地址。也可以上传 <a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.19.0/astrbot_plugin_panshi.zip">插件 ZIP</a>。面板建议使用 AstrBot 4.24.2 或更新版本。</p>
+    <p>在 AstrBot 插件管理中选择从链接安装，粘贴下方仓库地址。也可以上传 <a href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/download/v1.20.0/astrbot_plugin_panshi.zip">插件 ZIP</a>。面板建议使用 AstrBot 4.24.2 或更新版本。</p>
     <div class="copy"><code>https://github.com/yuntaojinghong/astrbot_plugin_panshi</code><button type="button" id="copy">复制地址</button></div>
     <ol><li>连接 aiocqhttp 和 OneBot v11 协议端，点击群聊列表中的「同步」。</li><li>确认账号身份和启用范围。选中一个测试群，再用独立配置逐项开启防护。</li></ol>
-    <a class="read" href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.19.0">查看版本更新　↗</a>
+    <a class="read" href="https://github.com/yuntaojinghong/astrbot_plugin_panshi/releases/tag/v1.20.0">查看版本更新　↗</a>
   </section>
   <section class="family"><h2>一起使用</h2><a href="https://yuntaojinghong.github.io/astrbot_plugin_neural_memory/">忆核 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/">匿名树洞 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_proactive_care/">微光 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/">自进化 ↗</a></section>
 </main>

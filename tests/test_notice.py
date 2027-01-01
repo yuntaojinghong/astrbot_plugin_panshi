@@ -101,5 +101,60 @@ class Notice(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("周四", result)
         self.assertIn("周五八点", result)
 
+    async def test_live_guard_and_admin_settings(self):
+        p = self.plugin
+        cfg = p.cfg.raw
+        cfg["basic"] = {"super_admins": ["100"], "enable_groups":["22"]}
+        self.assertEqual(p._super_admins, ["100"])
+        cfg["basic"]["super_admins"] = []
+        self.assertEqual(p._super_admins, [])
+        for enabled, group, expected in ((True, "22", True), (False, "22", False), (True, "44", False)):
+            cfg["smart"] = {"reply_guard": enabled}
+            e = self.event("……你滚", group=group)
+            extras = {}
+            e.set_extra, e.get_extra = extras.__setitem__, extras.get
+            req = SimpleNamespace(func_tool=SimpleNamespace(tools=[SimpleNamespace(name="send_message_to_user")]),
+                                  system_prompt="")
+            await p.on_llm_request(e, req)
+            self.assertEqual(not req.func_tool.tools, expected)
+            self.assertEqual(bool(extras.get("panshi.reply_guard")), expected)
+        fields = {(g["key"], f["key"]) for g in p.cfg.schema_snapshot() for f in g["fields"]}
+        self.assertEqual(fields, {(k, f) for k, g in p.cfg.load_schema().items() for f in g["items"]})
+
+    async def test_tool_isolated_and_only_confirmed_receipts_removed(self):
+        from astrbot_plugin_panshi.core.reply_guard import prepare, suppress_receipt
+        extras = {}
+        event = self.event("……你滚")
+        event.set_extra, event.get_extra = extras.__setitem__, extras.get
+        orig = SimpleNamespace(tools=[SimpleNamespace(name=n) for n in ("send_message_to_user","weather")])
+        req = SimpleNamespace(func_tool=orig, system_prompt="")
+        prepare(event, req)
+        self.assertEqual([t.name for t in req.func_tool.tools], ["weather"])
+        self.assertEqual(len(orig.tools),2)
+        event.message_str = "帮我发给小王"
+        req.func_tool = orig
+        prepare(event,req)
+        self.assertEqual(len(req.func_tool.tools),2)
+        result = SimpleNamespace(is_llm_result=lambda:True)
+        event.get_result = lambda: result
+        class Plain: pass
+        class Image: pass
+        result.chain=[Plain()]
+        result.get_plain_text=lambda:"已回复群友。"
+        self.assertFalse(suppress_receipt(event))
+        extras["_send_message_to_user_current_session_plain_texts"]=["我绕一圈再回来"]
+        for body in ("已回复群友。", "已经回复了。", "我绕一圈再回来", "我绕一圈再回来\n已回复群友。"):
+            result.get_plain_text=lambda:body
+            result.chain=[Plain()]
+            self.assertTrue(suppress_receipt(event),body)
+            self.assertEqual(result.chain,[])
+        for body in ("什么回执我就说了那两句啊","已回复群友。这里还有一件事","发送失败","已经回复了吗？"):
+            result.chain = [Plain()]
+            result.get_plain_text=lambda:body
+            self.assertFalse(suppress_receipt(event))
+        result.chain=[Image()]
+        result.get_plain_text=lambda:"已经回复了。"
+        self.assertFalse(suppress_receipt(event))
+
 if __name__ == "__main__":
     unittest.main()
